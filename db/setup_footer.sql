@@ -1,0 +1,22 @@
+
+-- =============================================================================
+-- ÉTAPE 2 — RÔLE DE CONNEXION DU SERVEUR (à faire UNE fois, à la main)
+-- Remplace le mot de passe par une valeur longue et aléatoire
+-- (ex. : openssl rand -base64 32). Ne le mets jamais dans le code.
+--
+--   alter role facturepro_app with login password 'COLLE_ICI_UN_MOT_DE_PASSE_LONG';
+--
+-- Puis dans Vercel → Settings → Environment Variables :
+--   DATABASE_URL = postgresql://facturepro_app:<mot_de_passe>@<hôte-pooler-neon>/neondb?sslmode=require
+-- (copie l'hôte depuis Neon → Connect, en remplaçant l'utilisateur neondb_owner
+--  par facturepro_app). N'utilise JAMAIS la connexion neondb_owner dans l'app.
+--
+-- =============================================================================
+-- ÉTAPE 3 — PREMIER ADMINISTRATEUR (voir db/bootstrap_first_admin.sql)
+--   1) Crée ton compte dans l'app (/inscription ou « Continuer avec Google »)
+--      et connecte-toi une fois.
+--   2) Exécute ici, avec neondb_owner :
+--        select app.bootstrap_first_admin('ton.email@exemple.com');
+--   3) Va sur /admin : l'app te demandera de scanner le QR code avec
+--      Google Authenticator.
+-- =============================================================================

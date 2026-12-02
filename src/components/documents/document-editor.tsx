@@ -1,0 +1,395 @@
+"use client";
+import * as React from "react";
+import Link from "next/link";
+import { AlertCircle, Download, Eye, EyeOff, Loader2, MessageCircle, Share2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, Segmented } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/components/ui/toast";
+import { LineItemsEditor, type LineInput } from "./line-items-editor";
+import { WhatsAppDialog } from "./whatsapp-dialog";
+import { PdfCanvas } from "@/pdf/pdf-canvas";
+import { usePdfBlob } from "@/pdf/use-pdf-blob";
+import type { DocumentPdfProps } from "@/pdf/document-pdf";
+import { themeFor } from "@/lib/brand/settings";
+import { computeTotals, meaningfulItems, validateDraft } from "@/lib/documents/calc";
+import { DOCUMENT_LABEL, type DocumentDraft, type DocumentType, type LineItem } from "@/lib/documents/types";
+import { formatFCFA, parseAmountInput, parseQuantityInput, todayIso } from "@/lib/format";
+import { normalizeTogoPhone } from "@/lib/phone";
+import { canShareFiles, downloadBlob, pdfFileName, shareFile } from "@/lib/share";
+import { buildWhatsAppMessage } from "@/lib/whatsapp";
+import { useWorkspace } from "@/lib/workspace/workspace-context";
+import { uid } from "@/lib/utils";
+
+const noopSubscribe = () => () => {};
+
+const newLine = (): LineInput => ({ id: uid(), description: "", qty: "1", price: "" });
+
+export function DocumentEditor({ initialType }: { initialType: DocumentType }) {
+  const { company, brand, hydrated } = useWorkspace();
+  const toast = useToast();
+
+  const [type, setType] = React.useState<DocumentType>(initialType);
+  const [date, setDate] = React.useState(todayIso());
+  const [client, setClient] = React.useState({ name: "", phone: "", neighborhood: "" });
+  const [lines, setLines] = React.useState<LineInput[]>(() => [newLine()]);
+  const [discountInput, setDiscountInput] = React.useState("");
+  const [notes, setNotes] = React.useState("");
+  const [showErrors, setShowErrors] = React.useState(false);
+  const [previewOpen, setPreviewOpen] = React.useState(false); // mobile
+  const [waOpen, setWaOpen] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+
+  // Capacité du navigateur : false au rendu serveur, valeur réelle côté client.
+  const shareSupported = React.useSyncExternalStore(
+    noopSubscribe,
+    canShareFiles,
+    () => false,
+  );
+
+  // --- Conversion saisie -> données métier
+  const items: LineItem[] = React.useMemo(
+    () =>
+      lines.map((l) => ({
+        id: l.id,
+        description: l.description,
+        quantity: parseQuantityInput(l.qty),
+        unitPrice: parseAmountInput(l.price),
+      })),
+    [lines],
+  );
+  const discount = parseAmountInput(discountInput);
+
+  const draft: DocumentDraft = React.useMemo(
+    () => ({ type, numero: null, date, client, items, discount: Number.isNaN(discount) ? -1 : discount, notes }),
+    [type, date, client, items, discount, notes],
+  );
+  const totals = React.useMemo(() => computeTotals(items, Number.isNaN(discount) ? 0 : discount), [items, discount]);
+  const lineTotals = React.useMemo(() => new Map(totals.lines.map((l) => [l.id, l.total])), [totals]);
+
+  const allErrors = React.useMemo(() => {
+    const e: Record<string, string | undefined> = { ...validateDraft(draft) };
+    if (Number.isNaN(discount)) e.discount = "Montant invalide (chiffres uniquement).";
+    if (client.phone.trim()) {
+      const p = normalizeTogoPhone(client.phone);
+      if (!p.ok) e["client.phone"] = p.error;
+    }
+    return e;
+  }, [draft, discount, client.phone]);
+
+  // Les erreurs de format (lettres dans un prix…) s'affichent tout de suite, les autres après une action.
+  const visibleErrors = React.useMemo(() => {
+    if (showErrors) return allErrors;
+    const e: Record<string, string | undefined> = {};
+    lines.forEach((l, i) => {
+      if (l.qty.trim() && Number.isNaN(parseQuantityInput(l.qty))) e[`items.${i}.quantity`] = "Quantité invalide (ex. 2 ou 2,5).";
+      if (l.price.trim() && Number.isNaN(parseAmountInput(l.price))) e[`items.${i}.unitPrice`] = "Prix invalide (chiffres uniquement).";
+    });
+    if (Number.isNaN(discount)) e.discount = allErrors.discount;
+    return e;
+  }, [showErrors, allErrors, lines, discount]);
+
+  const isValid = Object.values(allErrors).every((v) => !v);
+  const theme = React.useMemo(() => themeFor(brand, type), [brand, type]);
+
+  // --- Aperçu PDF (même fichier que le téléchargement)
+  const pdfProps: DocumentPdfProps | null = React.useMemo(() => {
+    if (!hydrated) return null;
+    const safeItems = meaningfulItems(items).map((it) => ({
+      ...it,
+      quantity: Number.isFinite(it.quantity) ? it.quantity : 0,
+      unitPrice: Number.isFinite(it.unitPrice) ? it.unitPrice : 0,
+    }));
+    return {
+      draft: { ...draft, items: safeItems, discount: totals.discount },
+      company,
+      theme,
+      totals: computeTotals(safeItems, totals.discount),
+    };
+  }, [hydrated, items, draft, totals.discount, company, theme]);
+  const pdf = usePdfBlob(pdfProps);
+
+  // --- Actions
+  const waMessage = buildWhatsAppMessage({
+    companyName: company.name,
+    clientName: client.name,
+    type,
+    numero: null,
+    total: totals.total,
+  });
+
+  const fileName = pdfFileName(type, null, client.name);
+  const ensureValid = () => {
+    setShowErrors(true);
+    if (!isValid) {
+      toast({ kind: "error", title: "Document incomplet", description: "Corrigez les champs signalés en rouge." });
+      setPreviewOpen(false);
+      return false;
+    }
+    return true;
+  };
+
+  const download = async () => {
+    if (!ensureValid()) return;
+    setBusy(true);
+    try {
+      downloadBlob(await pdf.getFreshBlob(), fileName);
+      toast({ kind: "success", title: "PDF téléchargé", description: fileName });
+    } catch {
+      toast({ kind: "error", title: "Échec du téléchargement", description: "Réessayez dans un instant." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const share = async () => {
+    if (!ensureValid()) return;
+    setBusy(true);
+    try {
+      const outcome = await shareFile(await pdf.getFreshBlob(), fileName, `${DOCUMENT_LABEL[type]} ${company.name}`, waMessage);
+      if (outcome === "unsupported") {
+        toast({ kind: "info", title: "Partage indisponible", description: "Utilisez « Télécharger le PDF »." });
+      }
+    } catch {
+      toast({ kind: "error", title: "Le partage a échoué", description: "Téléchargez le PDF puis joignez-le." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openWhatsApp = () => {
+    if (!ensureValid()) return;
+    setWaOpen(true);
+  };
+
+  const updateLine = (id: string, patch: Partial<LineInput>) =>
+    setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  const removeLine = (id: string) =>
+    setLines((ls) => (ls.length === 1 ? [newLine()] : ls.filter((l) => l.id !== id)));
+
+  const profileIncomplete = hydrated && (!company.name.trim() || !company.phone.trim());
+
+  const actions = (
+    <div className="flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row">
+      <Button className="flex-1" variant="whatsapp" onClick={openWhatsApp}>
+        <MessageCircle /> Envoyer sur WhatsApp
+      </Button>
+      <Button className="flex-1" variant="outline" onClick={download} loading={busy}>
+        <Download /> Télécharger le PDF
+      </Button>
+      {shareSupported && (
+        <Button className="flex-1" variant="outline" onClick={share} disabled={busy}>
+          <Share2 /> Partager
+        </Button>
+      )}
+    </div>
+  );
+
+  const preview = (
+    <div className="relative min-h-[300px] rounded-xl bg-[hsl(40_10%_88%)] p-3 sm:p-5">
+      {pdf.status === "rendering" && (
+        <span className="absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium shadow-sm">
+          <Loader2 className="size-3.5 animate-spin" /> Mise à jour…
+        </span>
+      )}
+      {!pdf.blob && pdf.status !== "error" && (
+        <div className="mx-auto aspect-[210/297] w-full animate-pulse rounded-md bg-card/70" aria-label="Préparation de l'aperçu" />
+      )}
+      {pdf.error && <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{pdf.error}</p>}
+      <PdfCanvas blob={pdf.blob} pageClassName="rounded-sm bg-white shadow-lift" />
+    </div>
+  );
+
+  return (
+    <div className="container max-w-[1400px] py-5 lg:py-8">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        {/* FORMULAIRE */}
+        <form className="space-y-5" onSubmit={(e) => e.preventDefault()} noValidate>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight">
+              {type === "devis" ? "Nouveau devis" : "Nouvelle facture"}
+            </h1>
+            <Segmented
+              ariaLabel="Type de document"
+              value={type}
+              onChange={setType}
+              options={[
+                { value: "devis", label: "Devis" },
+                { value: "facture", label: "Facture" },
+              ]}
+            />
+          </div>
+
+          {profileIncomplete && (
+            <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3.5 text-sm">
+              <AlertCircle className="mt-0.5 size-4 shrink-0 text-primary" />
+              <p>
+                Ajoutez le nom, le téléphone et le logo de votre entreprise pour qu&apos;ils apparaissent sur le document.{" "}
+                <Link href="/entreprise" className="font-semibold text-primary underline-offset-4 hover:underline">
+                  Compléter mon entreprise
+                </Link>
+              </p>
+            </div>
+          )}
+
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle>Client</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <Field label="Nom du client" htmlFor="client-name" error={visibleErrors["client.name"]} className="sm:col-span-2">
+                <Input
+                  id="client-name"
+                  autoComplete="off"
+                  placeholder="Ex. Kossi Mensah"
+                  value={client.name}
+                  maxLength={120}
+                  invalid={!!visibleErrors["client.name"]}
+                  onChange={(e) => setClient((c) => ({ ...c, name: e.target.value }))}
+                />
+              </Field>
+              <Field label="Téléphone" htmlFor="client-phone" optional error={visibleErrors["client.phone"]} hint="Pour l'envoi WhatsApp">
+                <Input
+                  id="client-phone"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="90 12 34 56"
+                  value={client.phone}
+                  invalid={!!visibleErrors["client.phone"]}
+                  onChange={(e) => setClient((c) => ({ ...c, phone: e.target.value }))}
+                />
+              </Field>
+              <Field label="Quartier" htmlFor="client-hood" optional>
+                <Input
+                  id="client-hood"
+                  placeholder="Ex. Bè, Adidogomé…"
+                  value={client.neighborhood}
+                  maxLength={120}
+                  onChange={(e) => setClient((c) => ({ ...c, neighborhood: e.target.value }))}
+                />
+              </Field>
+              <Field label="Date" htmlFor="doc-date" error={visibleErrors.date}>
+                <Input id="doc-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              </Field>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[13px] font-semibold text-foreground/80">Numéro</span>
+                <p className="flex h-11 items-center rounded-lg border border-dashed px-3 text-sm text-muted-foreground">
+                  Attribué à l&apos;enregistrement ({type === "devis" ? "DEV" : "FAC"}-…)
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <section className="space-y-3" aria-labelledby="lines-title">
+            <h2 id="lines-title" className="font-display text-base font-bold">
+              Prestations et articles
+            </h2>
+            {visibleErrors.items && <p className="text-sm font-medium text-destructive">{visibleErrors.items}</p>}
+            <LineItemsEditor
+              lines={lines}
+              lineTotals={lineTotals}
+              errors={visibleErrors}
+              onChange={updateLine}
+              onAdd={() => setLines((ls) => [...ls, newLine()])}
+              onRemove={removeLine}
+            />
+          </section>
+
+          <Card>
+            <CardContent className="space-y-4 pt-4 sm:pt-5">
+              <Field label="Remise (FCFA)" htmlFor="discount" optional error={visibleErrors.discount}>
+                <Input
+                  id="discount"
+                  inputMode="numeric"
+                  placeholder="0"
+                  className="tabular text-right"
+                  value={discountInput}
+                  invalid={!!visibleErrors.discount}
+                  onChange={(e) => setDiscountInput(e.target.value)}
+                />
+              </Field>
+              <dl className="space-y-1.5 rounded-xl bg-secondary/60 p-4 text-sm">
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Sous-total</dt>
+                  <dd className="tabular font-semibold">{formatFCFA(totals.subtotal)}</dd>
+                </div>
+                {totals.discount > 0 && (
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Remise</dt>
+                    <dd className="tabular font-semibold">-{formatFCFA(totals.discount)}</dd>
+                  </div>
+                )}
+                <div className="flex items-baseline justify-between border-t pt-2">
+                  <dt className="font-bold">Total</dt>
+                  <dd className="tabular font-display text-xl font-extrabold text-primary">{formatFCFA(totals.total)}</dd>
+                </div>
+              </dl>
+              <Field label="Notes" htmlFor="notes" optional error={visibleErrors.notes} hint="Ex. délai de réalisation, conditions de paiement…">
+                <Textarea id="notes" value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} />
+              </Field>
+            </CardContent>
+          </Card>
+
+          <div className="hidden lg:block">{actions}</div>
+        </form>
+
+        {/* APERÇU — ordinateur */}
+        <aside className="hidden lg:block" aria-label="Aperçu du document">
+          <div className="sticky top-6 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold">Aperçu PDF</p>
+              <Link href="/entreprise/design" className="text-sm font-semibold text-primary hover:underline">
+                Style : {theme.name}
+              </Link>
+            </div>
+            <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl">{preview}</div>
+          </div>
+        </aside>
+      </div>
+
+      {/* Barre d'actions — mobile */}
+      <div className="fixed inset-x-0 bottom-[68px] z-30 border-t bg-card/95 px-4 py-2.5 backdrop-blur lg:hidden">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-medium text-muted-foreground">Total</p>
+            <p className="tabular truncate font-display text-lg font-extrabold leading-tight">{formatFCFA(totals.total)}</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)} aria-expanded={previewOpen}>
+            <Eye /> Aperçu
+          </Button>
+          <Button variant="whatsapp" size="sm" onClick={openWhatsApp} aria-label="Envoyer sur WhatsApp">
+            <MessageCircle /> Envoyer
+          </Button>
+        </div>
+      </div>
+      <div className="h-20 lg:hidden" aria-hidden />
+
+      {/* Aperçu plein écran — mobile */}
+      {previewOpen && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-background lg:hidden" role="dialog" aria-modal="true" aria-label="Aperçu du document">
+          <div className="flex h-14 items-center justify-between border-b px-4">
+            <p className="font-display font-bold">Aperçu · {theme.name}</p>
+            <Button variant="ghost" size="sm" onClick={() => setPreviewOpen(false)}>
+              <EyeOff /> Masquer
+            </Button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-3">{preview}</div>
+          <div className="safe-bottom border-t bg-card p-3">{actions}</div>
+        </div>
+      )}
+
+      <WhatsAppDialog
+        open={waOpen}
+        onOpenChange={setWaOpen}
+        initialPhone={client.phone}
+        initialMessage={waMessage}
+        canShare={shareSupported}
+        onDownload={download}
+        onShare={share}
+        busy={busy}
+      />
+    </div>
+  );
+}

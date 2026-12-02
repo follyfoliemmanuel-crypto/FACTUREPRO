@@ -1,0 +1,200 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  CreditCard,
+  FileText,
+  Home,
+  LayoutDashboard,
+  Palette,
+  LogOut,
+  Plus,
+  ShieldCheck,
+  Store,
+  Users,
+} from "lucide-react";
+import { signOut } from "@/app/(auth)/actions";
+import { cn } from "@/lib/utils";
+import { BrandMark } from "./brand-mark";
+import { buttonVariants } from "@/components/ui/button";
+
+const NAV = [
+  { href: "/tableau-de-bord", label: "Tableau de bord", short: "Accueil", icon: LayoutDashboard, mobileIcon: Home },
+  { href: "/documents", label: "Documents", short: "Documents", icon: FileText },
+  { href: "/clients", label: "Clients", short: "Clients", icon: Users },
+  { href: "/entreprise", label: "Mon entreprise", short: "Entreprise", icon: Store, exact: true },
+  { href: "/entreprise/design", label: "Design des documents", short: "Design", icon: Palette },
+  { href: "/abonnement", label: "Abonnement", short: "Abonnement", icon: CreditCard },
+];
+
+function isActive(pathname: string, href: string, exact?: boolean) {
+  if (href === "/documents") return pathname === "/documents" || (pathname.startsWith("/documents/") && !pathname.startsWith("/documents/nouveau"));
+  return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export interface ShellAccount {
+  email: string;
+  isAdmin: boolean;
+}
+
+export function AppShell({
+  children,
+  account,
+  locked = false,
+}: {
+  children: React.ReactNode;
+  account: ShellAccount;
+  /** Abonnement inactif : seule la page Abonnement est utilisable. */
+  locked?: boolean;
+}) {
+  const pathname = usePathname();
+  const mobileNav = [NAV[0], NAV[1], null, NAV[2], NAV[3]];
+
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
+      {/* Barre latérale (ordinateur / tablette paysage) */}
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-card/60 px-3 py-5 backdrop-blur lg:flex">
+        <Link href="/tableau-de-bord" className="px-2">
+          <BrandMark />
+        </Link>
+        <Link href="/documents/nouveau" className={cn(buttonVariants({ size: "lg" }), "mx-1 mt-6")}>
+          <Plus /> Nouveau document
+        </Link>
+        <nav className="mt-6 flex flex-col gap-1" aria-label="Navigation principale">
+          {NAV.map((item) => {
+            const active = isActive(pathname, item.href, item.exact);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+                  active ? "bg-primary/10 text-primary" : "text-foreground/70 hover:bg-secondary hover:text-foreground",
+                )}
+              >
+                <item.icon className="size-[18px]" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="mt-auto space-y-2">
+          {account.isAdmin && (
+            <Link
+              href="/admin"
+              className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-primary/10"
+            >
+              <ShieldCheck className="size-[18px]" /> Administration
+            </Link>
+          )}
+          <div className="rounded-xl border bg-background/60 p-3">
+            <p className="truncate text-xs text-muted-foreground" title={account.email}>
+              {account.email}
+            </p>
+            <form action={signOut}>
+              <button type="submit" className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-primary">
+                <LogOut className="size-4" /> Se déconnecter
+              </button>
+            </form>
+          </div>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-col">
+        {/* En-tête mobile */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/85 px-4 backdrop-blur lg:hidden">
+          <Link href="/tableau-de-bord" aria-label="Accueil FACTURE PRO">
+            <BrandMark />
+          </Link>
+          <div className="flex items-center">
+            {account.isAdmin && (
+              <Link href="/admin" className={cn(buttonVariants({ variant: "ghost", size: "icon" }))} aria-label="Administration">
+                <ShieldCheck className="size-5" />
+              </Link>
+            )}
+            <Link
+              href="/entreprise/design"
+              className={cn(buttonVariants({ variant: "ghost", size: "icon" }))}
+              aria-label="Design des documents"
+            >
+              <Palette className="size-5" />
+            </Link>
+            <form action={signOut}>
+              <button type="submit" className={cn(buttonVariants({ variant: "ghost", size: "icon" }))} aria-label="Se déconnecter">
+                <LogOut className="size-5" />
+              </button>
+            </form>
+          </div>
+        </header>
+        {locked && (
+          <div className="border-b border-warning/40 bg-warning/10 px-4 py-2.5 text-center text-sm">
+            Votre abonnement n&apos;est pas actif : activez-le ci-dessous pour accéder à toutes les fonctionnalités.
+          </div>
+        )}
+
+        <main className="flex-1 pb-24 lg:pb-10">{children}</main>
+
+        {/* Barre de navigation basse (smartphones) */}
+        <nav
+          aria-label="Navigation mobile"
+          className="safe-bottom fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-card/95 px-1 pt-1.5 backdrop-blur lg:hidden"
+        >
+          {mobileNav.map((item, i) => {
+            if (!item) {
+              return (
+                <div key="create" className="flex justify-center">
+                  <Link
+                    href="/documents/nouveau"
+                    aria-label="Créer un devis ou une facture"
+                    className="-mt-6 flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lift ring-4 ring-background transition-transform active:scale-95"
+                  >
+                    <Plus className="size-7" />
+                  </Link>
+                </div>
+              );
+            }
+            const Icon = item.mobileIcon ?? item.icon;
+            const active = isActive(pathname, item.href, item.exact);
+            return (
+              <Link
+                key={`${item.href}-${i}`}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-semibold",
+                  active ? "text-primary" : "text-muted-foreground",
+                )}
+              >
+                <Icon className="size-[22px]" strokeWidth={active ? 2.4 : 2} />
+                {item.short}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+    </div>
+  );
+}
+
+export function PageHeader({
+  title,
+  description,
+  actions,
+  className,
+}: {
+  title: string;
+  description?: React.ReactNode;
+  actions?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
+      <div>
+        <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-[28px]">{title}</h1>
+        {description && <p className="mt-1 text-sm text-muted-foreground sm:text-[15px]">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    </div>
+  );
+}

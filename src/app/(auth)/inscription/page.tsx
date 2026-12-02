@@ -1,0 +1,14 @@
+import type { Metadata } from "next";
+import { SignUpForm } from "@/components/auth/auth-forms";
+
+export const metadata: Metadata = { title: "Créer un compte" };
+
+export default function SignUpPage() {
+  return (
+    <>
+      <h1 className="mb-1 font-display text-2xl font-extrabold">Créer un compte</h1>
+      <p className="mb-6 text-sm text-muted-foreground">Devis et factures pros en 30 secondes.</p>
+      <SignUpForm />
+    </>
+  );
+}

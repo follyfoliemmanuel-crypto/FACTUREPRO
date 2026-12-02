@@ -1,0 +1,138 @@
+"use client";
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, Circle, FilePlus2, FileText, Palette, Receipt, Store } from "lucide-react";
+import { PageHeader } from "@/components/layout/app-shell";
+import { PhaseNotice } from "@/components/layout/empty-state";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useWorkspace } from "@/lib/workspace/workspace-context";
+import { cn } from "@/lib/utils";
+
+const STATS = [
+  "Ventes du mois",
+  "Reste à encaisser",
+  "Devis",
+  "Factures",
+  "Documents payés",
+];
+
+export function DashboardView() {
+  const { company, brand, hydrated } = useWorkspace();
+  const steps = [
+    { done: !!company.name.trim(), label: "Nom de l'entreprise", href: "/entreprise" },
+    { done: !!company.phone.trim(), label: "Numéro de téléphone", href: "/entreprise" },
+    { done: !!company.logoUrl, label: "Logo importé", href: "/entreprise" },
+    { done: !!brand.analysis, label: "Design à vos couleurs choisi", href: "/entreprise/design" },
+  ];
+  const doneCount = steps.filter((s) => s.done).length;
+
+  return (
+    <div className="container max-w-6xl space-y-6 py-6 lg:py-10">
+      <PageHeader
+        title={company.name ? `Bonjour, ${company.name}` : "Bonjour 👋"}
+        description="Que voulez-vous faire aujourd'hui ?"
+      />
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <QuickAction href="/documents/nouveau?type=devis" icon={FilePlus2} title="Nouveau devis" text="Estimez un travail" primary />
+        <QuickAction href="/documents/nouveau?type=facture" icon={Receipt} title="Nouvelle facture" text="Faites-vous payer" />
+        <QuickAction href="/entreprise/design" icon={Palette} title="Mes couleurs" text="Design des documents" />
+      </div>
+
+      {hydrated && doneCount < steps.length && (
+        <Card className="animate-fade-up">
+          <CardHeader>
+            <CardTitle>Préparez vos documents</CardTitle>
+            <CardDescription>
+              {doneCount}/{steps.length} étapes · vos clients verront ces informations sur chaque devis et facture.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="mb-4 h-2 overflow-hidden rounded-full bg-secondary">
+              <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+            </div>
+            <ul className="grid gap-1 sm:grid-cols-2">
+              {steps.map((s) => (
+                <li key={s.label}>
+                  <Link href={s.href} className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-sm hover:bg-secondary">
+                    {s.done ? <CheckCircle2 className="size-5 text-success" /> : <Circle className="size-5 text-muted-foreground/50" />}
+                    <span className={cn(s.done && "text-muted-foreground line-through")}>{s.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
+      <section aria-labelledby="stats-title" className="space-y-3">
+        <h2 id="stats-title" className="font-display text-lg font-bold">
+          Activité
+        </h2>
+        <PhaseNotice phase={5}>
+          Les statistiques seront calculées à partir de vos documents enregistrés dans la base de données (phases 3 à
+          5). Aucun chiffre n&apos;est affiché tant qu&apos;il ne provient pas de vraies données.
+        </PhaseNotice>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {STATS.map((label) => (
+            <div key={label} className="rounded-xl border bg-card p-4">
+              <p className="text-xs font-medium text-muted-foreground">{label}</p>
+              <p className="mt-1 font-display text-2xl font-extrabold text-muted-foreground/40" aria-label="Non disponible">
+                —
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link href="/documents" className="group flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary/40">
+          <FileText className="size-5 text-primary" />
+          <span className="flex-1 text-sm font-semibold">Historique des documents</span>
+          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        </Link>
+        <Link href="/entreprise" className="group flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary/40">
+          <Store className="size-5 text-primary" />
+          <span className="flex-1 text-sm font-semibold">Informations de l&apos;entreprise</span>
+          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function QuickAction({
+  href,
+  icon: Icon,
+  title,
+  text,
+  primary,
+}: {
+  href: string;
+  icon: typeof FilePlus2;
+  title: string;
+  text: string;
+  primary?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "group flex items-center gap-4 rounded-2xl border p-4 transition-all hover:-translate-y-0.5 hover:shadow-lift active:translate-y-0",
+        primary ? "border-primary bg-primary text-primary-foreground" : "bg-card",
+      )}
+    >
+      <span
+        className={cn(
+          "flex size-11 shrink-0 items-center justify-center rounded-xl",
+          primary ? "bg-white/15" : "bg-primary/10 text-primary",
+        )}
+      >
+        <Icon className="size-5" />
+      </span>
+      <span className="min-w-0">
+        <span className="block font-display font-bold">{title}</span>
+        <span className={cn("block text-sm", primary ? "text-primary-foreground/80" : "text-muted-foreground")}>{text}</span>
+      </span>
+    </Link>
+  );
+}
