@@ -59,12 +59,16 @@ function Divider() {
   );
 }
 
-export function SignInForm({ next }: { next: string }) {
+export function SignInForm({ next, google }: { next: string; google: boolean }) {
   const [state, action] = React.useActionState<AuthFormState, FormData>(signInWithPassword, {});
   return (
     <div className="space-y-5">
-      <GoogleButton next={next} />
-      <Divider />
+      {google && (
+        <>
+          <GoogleButton next={next} />
+          <Divider />
+        </>
+      )}
       <form action={action} className="space-y-4">
         <input type="hidden" name="next" value={next} />
         <Field label="Adresse e-mail" htmlFor="email">
@@ -89,12 +93,16 @@ export function SignInForm({ next }: { next: string }) {
   );
 }
 
-export function SignUpForm() {
+export function SignUpForm({ google }: { google: boolean }) {
   const [state, action] = React.useActionState<AuthFormState, FormData>(signUpWithPassword, {});
   return (
     <div className="space-y-5">
-      <GoogleButton next="/abonnement" />
-      <Divider />
+      {google && (
+        <>
+          <GoogleButton next="/abonnement" />
+          <Divider />
+        </>
+      )}
       <form action={action} className="space-y-4">
         <Field label="Votre nom ou celui de votre activité" htmlFor="name">
           <Input id="name" name="name" autoComplete="name" maxLength={120} required />

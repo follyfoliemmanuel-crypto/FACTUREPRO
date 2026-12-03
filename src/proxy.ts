@@ -1,17 +1,20 @@
-import { auth } from "@/lib/auth/neon";
+import { NextResponse, type NextRequest } from "next/server";
+import { getSessionCookie } from "better-auth/cookies";
 
 /**
- * Next.js 16 : `proxy.ts` remplace `middleware.ts` (runtime Node.js).
+ * Next.js 16 : `proxy.ts` remplace `middleware.ts`.
  *
- * Le proxy ne fait que vérifier qu'une session existe (et la rafraîchir).
- * Il ne décide JAMAIS du rôle admin ni de l'abonnement : ces contrôles sont
- * refaits côté serveur (layouts, pages, actions, routes) et dans la base.
- * Forme d'export conforme à la documentation Neon Auth pour Next.js 16.
+ * Redirection rapide vers /connexion quand aucun cookie de session n'est
+ * présent. Ce n'est PAS un contrôle de sécurité : la session, le rôle admin,
+ * la 2FA et l'abonnement sont vérifiés en base dans chaque page, action et
+ * route (src/lib/auth/guards.ts), puis à nouveau par les fonctions SQL.
  */
-export default auth.middleware({
-  loginUrl: "/connexion",
-  publicRoutes: ["/", "/connexion", "/inscription", "/compte-desactive"],
-});
+export function proxy(request: NextRequest) {
+  if (getSessionCookie(request)) return NextResponse.next();
+  const url = new URL("/connexion", request.url);
+  url.searchParams.set("next", request.nextUrl.pathname);
+  return NextResponse.redirect(url);
+}
 
 export const config = {
   matcher: [

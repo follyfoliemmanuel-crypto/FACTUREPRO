@@ -1,5 +1,5 @@
 "use client";
-import { createAuthClient } from "@neon/auth/next";
+import { createAuthClient } from "better-auth/react";
 
-/** Client Neon Auth (navigateur) : utilisé pour « Continuer avec Google ». */
+/** Client Better Auth (navigateur) : sert uniquement à « Continuer avec Google ». */
 export const authClient = createAuthClient();

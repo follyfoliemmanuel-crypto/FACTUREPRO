@@ -1,9 +1,8 @@
 "use server";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth, readSessionUser, requestPasswordReset, resetPassword } from "@/lib/auth/neon";
-import { ADMIN_MFA_COOKIE } from "@/lib/auth/guards";
-import { dbQuery } from "@/lib/db/server";
+import { auth, passwordResetEnabled, readSessionUser } from "@/lib/auth/auth";
+import { pool } from "@/db";
 import {
   checkLoginAllowed,
   recordAuthEvent,
@@ -11,7 +10,7 @@ import {
   requestContext,
   sleep,
 } from "@/lib/security/auth-log";
-import { isCredentialError, sessionRef } from "@/lib/security/request-info";
+import { authErrorInfo, isCredentialError, sessionRef } from "@/lib/security/request-info";
 
 export interface AuthFormState {
   error?: string;
@@ -37,6 +36,13 @@ function readCredentials(formData: FormData) {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Empreinte de la session créée (retrouvée par son jeton, qui n'est jamais journalisé). */
+async function sessionRefFromToken(token: string | null | undefined): Promise<string | null> {
+  if (!token) return null;
+  const { rows } = await pool.query<{ id: string }>("select id from auth.session where token = $1", [token]);
+  return sessionRef(rows[0]?.id);
+}
+
 export async function signInWithPassword(_: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const { email, password } = readCredentials(formData);
   if (!email || !password) return { error: "Saisissez votre e-mail et votre mot de passe." };
@@ -52,29 +58,32 @@ export async function signInWithPassword(_: AuthFormState, formData: FormData): 
   }
   if (gate.delay_ms) await sleep(gate.delay_ms);
 
-  // 2. Tentative auprès de Neon Auth.
-  let result: Awaited<ReturnType<typeof auth.signIn.email>>;
+  // 2. Tentative auprès de Better Auth (cookies posés par le plugin nextCookies).
+  let result: { twoFactorRedirect?: boolean; token?: string | null };
   try {
-    result = await auth.signIn.email({ email, password });
+    result = (await auth.api.signInEmail({ body: { email, password }, headers: await headers() })) as typeof result;
   } catch (e) {
-    console.error("[auth] Neon Auth indisponible", e);
-    await recordAuthEvent({ type: "login_failure", result: "failure", reason: "provider_error", method: "password", email, req });
-    return { error: "Service de connexion momentanément indisponible. Réessayez." };
-  }
-
-  if (result.error) {
-    const credential = isCredentialError(result.error as { code?: unknown; status?: unknown; message?: unknown });
+    const info = authErrorInfo(e);
+    const credential = isCredentialError(info);
+    if (!credential) console.error("[auth] connexion impossible", info.status, info.code);
     // La base distingue « mot de passe incorrect » / « e-mail inexistant » (jamais affiché).
     const r = await recordAuthEvent({
       type: "login_failure", result: "failure", method: "password", email, req,
       reason: credential ? "invalid_password" : "provider_error",
     });
+    if (!credential) return { error: "Service de connexion momentanément indisponible. Réessayez." };
     return { error: r.locked ? MSG_LOCKED : MSG_INVALID };
   }
 
-  const data = result.data as { session?: { id?: unknown } } | null;
-  const sid = typeof data?.session?.id === "string" ? data.session.id : null;
-  await recordAuthEvent({ type: "login_success", result: "success", method: "password", email, req, sessionRef: await sessionRef(sid) });
+  // 3. Compte protégé par la 2FA (administrateurs) : code Google Authenticator requis.
+  if (result.twoFactorRedirect) {
+    await recordAuthEvent({ type: "login_success", result: "info", method: "password", email, req,
+      details: { step: "password_ok_2fa_pending" } });
+    redirect(`/connexion/verification?next=${encodeURIComponent(safeNext(formData.get("next"), "/admin"))}`);
+  }
+
+  await recordAuthEvent({ type: "login_success", result: "success", method: "password", email, req,
+    sessionRef: await sessionRefFromToken(result.token) });
   redirect(safeNext(formData.get("next")));
 }
 
@@ -90,54 +99,49 @@ export async function signUpWithPassword(_: AuthFormState, formData: FormData): 
   const gate = await checkLoginAllowed(email, req);
   if (!gate.allowed) return { error: MSG_LOCKED };
 
-  const { error } = await auth.signUp.email({ email, password, name });
-  if (error) {
-    const code = String((error as { code?: unknown }).code ?? "");
+  try {
+    await auth.api.signUpEmail({ body: { email, password, name }, headers: await headers() });
+  } catch (e) {
+    const info = authErrorInfo(e);
+    const taken = /EXIST|TAKEN|DUPLICATE/i.test(info.code);
+    if (!taken) console.error("[auth] inscription impossible", info.status, info.code);
     await recordAuthEvent({ type: "signup_failure", result: "failure", method: "password", email, req,
-      reason: /EXIST|TAKEN|DUPLICATE/i.test(code) ? "email_taken" : "provider_error" });
+      reason: taken ? "email_taken" : "provider_error" });
     return { error: "Inscription impossible. Ce compte existe peut-être déjà : essayez de vous connecter." };
   }
   await recordAuthEvent({ type: "signup", result: "success", method: "password", email, req });
   redirect("/abonnement");
 }
 
-/** Déconnexion complète : révoque aussi la session 2FA admin éventuelle. */
+/** Déconnexion : supprime la session en base (et donc sa validation 2FA admin). */
 export async function signOut() {
-  const cookieStore = await cookies();
   const user = await readSessionUser();
-  const mfa = cookieStore.get(ADMIN_MFA_COOKIE)?.value;
-  if (mfa && user) {
-    await dbQuery({ userId: user.id, mfaToken: mfa }, "select app.admin_mfa_logout()").catch(() => undefined);
-  }
-  if (mfa) cookieStore.delete({ name: ADMIN_MFA_COOKIE, path: "/admin" });
   if (user) {
     await recordAuthEvent({ type: "logout", result: "info", method: "system",
       email: user.email, req: await requestContext(), sessionRef: await sessionRef(user.sessionId) });
   }
-  await auth.signOut();
+  await auth.api.signOut({ headers: await headers() }).catch(() => undefined);
   redirect("/connexion");
-}
-
-async function appOrigin(): Promise<string> {
-  const configured = process.env.APP_URL;
-  if (configured && /^https?:\/\/[^\s/]+$/.test(configured)) return configured;
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
 }
 
 /** Mot de passe oublié : limité par e-mail et par IP, réponse toujours identique. */
 export async function requestPasswordResetAction(_: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  if (!passwordResetEnabled()) {
+    return { error: "La réinitialisation par e-mail n'est pas encore activée. Contactez le support FACTURE PRO." };
+  }
   const email = String(formData.get("email") ?? "").trim().toLowerCase().slice(0, 254);
   if (!EMAIL_RE.test(email)) return { error: "Adresse e-mail invalide." };
   const req = await requestContext();
   const { allowed } = await registerResetRequest(email, req);
   if (allowed) {
     try {
-      await requestPasswordReset(email, `${await appOrigin()}/reinitialiser-mot-de-passe`);
+      await auth.api.requestPasswordReset({
+        body: { email, redirectTo: "/reinitialiser-mot-de-passe" },
+        headers: await headers(),
+      });
     } catch (e) {
-      console.error("[auth] demande de réinitialisation", e);
+      const info = authErrorInfo(e);
+      console.error("[auth] demande de réinitialisation", info.status, info.code);
     }
   }
   // Même réponse que le compte existe ou non, et même si la limite est atteinte.
@@ -152,7 +156,12 @@ export async function resetPasswordAction(_: AuthFormState, formData: FormData):
   if (password.length < 10 || password.length > 128) return { error: "Le mot de passe doit contenir entre 10 et 128 caractères." };
   if (password !== confirm) return { error: "Les deux mots de passe ne correspondent pas." };
   const req = await requestContext();
-  const ok = await resetPassword(token, password).catch(() => false);
+  let ok = true;
+  try {
+    await auth.api.resetPassword({ body: { newPassword: password, token }, headers: await headers() });
+  } catch {
+    ok = false;
+  }
   await recordAuthEvent({ type: "password_reset_completed", result: ok ? "success" : "failure",
     reason: ok ? undefined : "invalid_token", method: "password", email: null, req });
   if (!ok) return { error: "Lien invalide ou expiré (valable 15 minutes). Refaites une demande." };

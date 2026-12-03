@@ -1,26 +1,18 @@
 import "server-only";
-import { neon } from "@neondatabase/serverless";
+import { assertDatabaseConfigured, pool } from "@/db";
 
 /**
- * Accès à Neon depuis le serveur Next.js UNIQUEMENT ("server-only").
+ * Appels aux fonctions SQL métier (schéma `app`) depuis le serveur UNIQUEMENT.
  *
- * DATABASE_URL doit utiliser le rôle restreint `facturepro_app`, jamais
- * neondb_owner. Chaque appel s'exécute dans une transaction où l'identité est
- * fixée par `set_config(..., true)` (portée : la transaction). L'identifiant
- * provient TOUJOURS de la session Neon Auth vérifiée côté serveur.
+ * Chaque appel s'exécute dans une transaction où l'identité est fixée par
+ * `set_config(..., true)` (portée : la transaction). Ces valeurs proviennent
+ * TOUJOURS de la session Better Auth vérifiée côté serveur, jamais du navigateur :
+ *  - app.user_id    : l'utilisateur connecté ;
+ *  - app.session_id : sa session (la base y vérifie la 2FA des admins).
  */
-const connectionString = process.env.DATABASE_URL;
-
-function client() {
-  if (!connectionString) {
-    throw new Error("DATABASE_URL manquante : configurez la connexion Neon (rôle facturepro_app).");
-  }
-  return neon(connectionString);
-}
-
 export interface DbContext {
   userId: string | null;
-  mfaToken?: string | null;
+  sessionId?: string | null;
 }
 
 export class DbError extends Error {
@@ -33,7 +25,7 @@ export class DbError extends Error {
   }
 }
 
-function classify(e: unknown): DbError {
+export function classifyDbError(e: unknown): DbError {
   const err = e as { message?: string; code?: string };
   const msg = err?.message ?? "Erreur base de données";
   if (msg.includes("MFA_REQUIRED")) return new DbError(msg, err.code, "mfa");
@@ -52,22 +44,30 @@ export async function dbQuery<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
-  const sql = client();
+  assertDatabaseConfigured();
+  const client = await pool.connect();
   try {
-    const results = await sql.transaction([
-      sql.query("select set_config('app.user_id', $1, true)", [ctx.userId ?? ""]),
-      sql.query("select set_config('app.mfa_token', $1, true)", [ctx.mfaToken ?? ""]),
-      sql.query(text, params),
-    ]);
-    return results[2] as T[];
+    await client.query("begin");
+    await client.query(
+      "select set_config('app.user_id', $1, true), set_config('app.session_id', $2, true)",
+      [ctx.userId ?? "", ctx.sessionId ?? ""],
+    );
+    const res = await client.query(text, params);
+    await client.query("commit");
+    return res.rows as T[];
   } catch (e) {
-    throw classify(e);
+    await client.query("rollback").catch(() => undefined);
+    throw classifyDbError(e);
+  } finally {
+    client.release();
   }
 }
 
+const FN_NAME = /^app\.[a-z_]+$/;
+
 /** Appel d'une fonction SQL renvoyant un jsonb unique. */
 export async function dbJson<T>(ctx: DbContext, fn: string, params: unknown[] = []): Promise<T> {
-  if (!/^app\.[a-z_]+$/.test(fn)) throw new Error("Nom de fonction invalide");
+  if (!FN_NAME.test(fn)) throw new Error("Nom de fonction invalide");
   const placeholders = params.map((_, i) => `$${i + 1}`).join(", ");
   const rows = await dbQuery<{ r: T }>(ctx, `select ${fn}(${placeholders}) as r`, params);
   return rows[0]?.r as T;
@@ -75,7 +75,7 @@ export async function dbJson<T>(ctx: DbContext, fn: string, params: unknown[] = 
 
 /** Appel d'une fonction SQL renvoyant une table. */
 export async function dbRows<T>(ctx: DbContext, fn: string, params: unknown[] = []): Promise<T[]> {
-  if (!/^app\.[a-z_]+$/.test(fn)) throw new Error("Nom de fonction invalide");
+  if (!FN_NAME.test(fn)) throw new Error("Nom de fonction invalide");
   const placeholders = params.map((_, i) => `$${i + 1}`).join(", ");
   return dbQuery<T>(ctx, `select * from ${fn}(${placeholders})`, params);
 }

@@ -2,24 +2,48 @@
 
 Devis et factures professionnels en FCFA, envoyés sur WhatsApp — pour les artisans, commerçants et prestataires du Togo.
 
-**Stack : Next.js 16 · React 19 · Neon (Postgres + Auth) · Cloudinary.** État : phases 1-2 + espace admin (interface, création de documents, PDF, partage WhatsApp, Smart Brand Design).
-Comptes, base de données et sauvegarde en ligne : phase 3 et suivantes.
+**Stack : Next.js 16 · React 19 · Neon Postgres (Drizzle) · Better Auth · Cloudinary — déployé sur Vercel.**
 
-## Lancer le projet
+## Déployer sur Vercel (≈ 10 minutes)
 
-Prérequis : **Node.js 20.9+** (Next.js 16, React 19).
+1. **Importer le dépôt** dans Vercel (*Add New → Project*). Si ce premier déploiement échoue faute de base, c'est normal : on le relance à l'étape 4.
+2. **Base de données** : *Storage → Create → Neon* puis *Connect* au projet.
+   `DATABASE_URL` est créée automatiquement (option : une branche de base par déploiement de prévisualisation).
+3. **Variables** (*Settings → Environment Variables*) :
+   | Variable | Valeur |
+   |---|---|
+   | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
+   | `CLOUDINARY_CLOUD_NAME` / `_API_KEY` / `_API_SECRET` | console Cloudinary |
+   | `CRON_SECRET` | `openssl rand -hex 24` |
+   | `PAYMENT_FLOOZ_NUMBER` / `PAYMENT_TMONEY_NUMBER` | vos numéros |
+   | `GOOGLE_CLIENT_ID` / `_SECRET` *(optionnel)* | Google Cloud → ID client OAuth « Web », redirection `https://<domaine>/api/auth/callback/google` |
+   | `RESEND_API_KEY` + `EMAIL_FROM` *(optionnel)* | Resend (Vercel Marketplace) pour « mot de passe oublié » |
+   | `BETTER_AUTH_URL` *(si domaine perso)* | `https://facturepro.tg` |
+4. **Deploy** (ou *Redeploy*). Le build applique tout seul les migrations SQL (`scripts/migrate.mjs`) puis construit l'app.
+5. **Premier administrateur** : inscrivez-vous dans l'app, ouvrez-la une fois, puis sur votre ordinateur :
+   ```bash
+   vercel env pull .env.local
+   npm run admin -- promote ton.email@exemple.com
+   ```
+   Allez sur `/admin` : scannez le QR code avec Google Authenticator. C'est tout.
+
+Téléphone perdu : `npm run admin -- reset-2fa ton.email@exemple.com`.
+L'ancien fichier `db/facturepro_neon_setup.sql` n'est plus nécessaire (une base déjà installée avec lui est mise à niveau automatiquement).
+
+## Développer en local
+
+Prérequis : **Node.js 22.9+**.
 
 ```bash
-npm install        # copie aussi le worker pdf.js dans public/ (postinstall)
-npm run dev        # http://localhost:3000 (Turbopack)
-npm test           # moteur de couleurs, calculs, téléphones, WhatsApp
-npm run test:db    # sécurité de la base (PostgreSQL 16 local requis)
-npm run typecheck
-npm run lint       # ESLint 9, configuration « flat » (eslint.config.mjs)
-npm run build
+npm install            # copie aussi le worker pdf.js dans public/ (postinstall)
+vercel env pull .env.local   # ou copiez .env.example
+npm run db:migrate     # applique db/migrations sur DATABASE_URL
+npm run dev            # http://localhost:3000
+npm run db:studio      # explorer la base (Drizzle Studio)
+npm test               # tests ; + intégration Postgres si TEST_DATABASE_URL est définie
+npm run test:db        # sécurité SQL (PostgreSQL 16 local)
+npm run typecheck && npm run lint
 ```
-
-Aucune variable d'environnement n'est nécessaire pour les phases 1-2 (voir `.env.example` pour la phase 3).
 
 Rapport visuel du moteur de couleurs sur 7 logos de test :
 
@@ -56,7 +80,12 @@ src/
     whatsapp.ts             Message et lien wa.me
     amount-in-words.ts      Montant en toutes lettres
     format.ts               Formats FCFA / dates identiques écran et PDF
-    workspace/              Brouillon local (remplacé par Supabase en phase 3)
+    workspace/              Brouillon local de l'éditeur
+    auth/                   Better Auth (auth.ts), gardes, 2FA admin, liste blanche HTTP
+    db/server.ts            Appels aux fonctions SQL métier (identité fixée par transaction)
+  db/                       Drizzle : connexion (index.ts) et tables Better Auth (schema.ts)
+db/migrations/              SQL versionné, appliqué au build (source de vérité du schéma)
+scripts/                    migrate.mjs (build), admin.mjs (propriétaire)
   pdf/
     document-pdf.tsx        Le document PDF (@react-pdf/renderer) — source unique du rendu
     render-client.tsx       Génération du PDF dans le navigateur (chargement différé)

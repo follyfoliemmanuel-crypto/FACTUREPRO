@@ -1,13 +1,11 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { dbJson, DbError, type DbContext } from "@/lib/db/server";
-import { readSessionUser, type SessionUser } from "./neon";
+import { readSessionUser, type SessionUser } from "./auth";
+import { adminMfaStep } from "./mfa-rules";
 import { requestContext } from "@/lib/security/auth-log";
 import { sessionRef } from "@/lib/security/request-info";
-
-export const ADMIN_MFA_COOKIE = "fp_admin_mfa";
 
 export interface Access {
   authenticated: boolean;
@@ -20,23 +18,23 @@ export interface Access {
 }
 
 /**
- * Session + miroir applicatif. Mise en cache pour la durée de la requête.
+ * Session Better Auth + miroir applicatif. Mise en cache pour la durée de la requête.
  * Le rôle et les droits sont TOUJOURS relus en base (app.my_access) :
  * aucun rôle n'est jamais accepté depuis le navigateur ou le cookie.
  */
-export const getCurrentUser = cache(async (): Promise<{ user: SessionUser; access: Access } | null> => {
+export const getCurrentUser = cache(async (): Promise<{ user: SessionUser; access: Access; ctx: DbContext } | null> => {
   const user = await readSessionUser();
   if (!user) return null;
-  const ctx: DbContext = { userId: user.id };
-  // Miroir du compte + première vue d'une session (journalise les connexions Google,
-  // qui ne passent pas par les actions serveur de l'application).
+  const ctx: DbContext = { userId: user.id, sessionId: user.sessionId };
+  // Miroir du compte + première vue d'une session (journalise aussi les connexions
+  // Google, qui ne passent pas par les actions serveur de l'application).
   const req = await requestContext();
   await dbJson(ctx, "app.ensure_user_session", [
     user.id, user.email, user.name, await sessionRef(user.sessionId),
     req.ip, req.userAgent, req.browser, req.os, req.device,
   ]);
   const access = await dbJson<Access>(ctx, "app.my_access");
-  return { user, access };
+  return { user, access, ctx };
 });
 
 /** Espace client : connecté et compte actif. */
@@ -69,15 +67,17 @@ export interface AdminContext {
   ctx: DbContext;
 }
 
-/** Admin + session 2FA valide. À appeler dans CHAQUE page, action et route admin. */
+/**
+ * Admin + 2FA vérifiée sur CETTE session depuis moins de 12 h.
+ * À appeler dans CHAQUE page, action et route admin. La base refait le même
+ * contrôle (app.require_admin) à partir de app.session_id.
+ */
 export async function requireAdmin(): Promise<AdminContext> {
   const current = await requireAdminRole();
-  const mfaToken = (await cookies()).get(ADMIN_MFA_COOKIE)?.value ?? null;
-  const ctx: DbContext = { userId: current.user.id, mfaToken };
-  const state = await dbJson<{ enrolled: boolean; session_valid: boolean }>(ctx, "app.admin_mfa_state");
-  if (!state.enrolled) redirect("/admin/securite/configurer");
-  if (!state.session_valid) redirect("/admin/securite/verifier");
-  return { user: current.user, ctx };
+  const step = adminMfaStep(current.user);
+  if (step === "configurer") redirect("/admin/securite/configurer");
+  if (step === "verifier") redirect("/admin/securite/verifier");
+  return { user: current.user, ctx: current.ctx };
 }
 
 /** Variante pour les server actions : renvoie une erreur au lieu de rediriger. */
@@ -86,8 +86,8 @@ export async function adminActionContext(): Promise<AdminContext | { error: stri
   if (!current || current.access.role !== "admin" || current.access.account_status !== "active") {
     return { error: "Action non autorisée." };
   }
-  const mfaToken = (await cookies()).get(ADMIN_MFA_COOKIE)?.value ?? null;
-  return { user: current.user, ctx: { userId: current.user.id, mfaToken } };
+  if (adminMfaStep(current.user) !== "ok") return { error: "Double authentification requise : rechargez la page." };
+  return { user: current.user, ctx: current.ctx };
 }
 
 export function isDbError(e: unknown, kind?: DbError["kind"]): e is DbError {

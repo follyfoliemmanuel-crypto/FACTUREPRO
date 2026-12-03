@@ -36,8 +36,8 @@ def ctx(uid=None, mfa=None):
     s = ""
     if uid:
         s += f"select set_config('app.user_id', '{uid}', false) \\g /dev/null\n"
-    if mfa:
-        s += f"select set_config('app.mfa_token', '{mfa}', false) \\g /dev/null\n"
+    if mfa:  # identifiant de la session Better Auth (posé par le serveur)
+        s += f"select set_config('app.session_id', '{mfa}', false) \\g /dev/null\n"
     return s
 
 
@@ -187,85 +187,105 @@ def _():
 
 
 # =============================================================================
-# 2. Double authentification (Google Authenticator)
+# 2. Double authentification (Better Auth + Google Authenticator, migration 0006)
 # =============================================================================
-@test("TOTP SQL conforme au vecteur officiel RFC 6238 (T=59 → 287082)")
-def _():
-    out = owner("select app._totp('12345678901234567890'::bytea, 1);")
-    assert out == "287082", out
+def ba_session(uid, sid, mfa_age="0 seconds", tfa=True, expires="1 day", verified=True):
+    """Crée (comme le ferait Better Auth) le compte et une session ; renvoie l'id de session."""
+    email = owner(f"select email from app.users where id='{uid}';")
+    owner(f"""insert into auth."user" (id, name, email, email_verified, two_factor_enabled)
+              values ('{uid}', '{uid}', '{email}', true, {str(tfa).lower()})
+              on conflict (id) do update set two_factor_enabled = excluded.two_factor_enabled;""")
+    mfa = f"now() - interval '{mfa_age}'" if verified else "null"
+    owner(f"""insert into auth.session (id, expires_at, token, user_id, mfa_verified_at)
+              values ('{sid}', now() + interval '{expires}', 'tok-{sid}', '{uid}', {mfa})
+              on conflict (id) do update set expires_at = excluded.expires_at,
+                mfa_verified_at = excluded.mfa_verified_at;""")
+    return sid
 
 
-@test("Admin sans 2FA : accès refusé à l'API admin (MFA_REQUIRED)")
+@test("Admin sans 2FA Better Auth : accès refusé à l'API admin (MFA_REQUIRED)")
 def _():
     rc, _, err = as_user("adm1", "select app.admin_dashboard();")
     expect_denied(rc, err, "MFA_REQUIRED")
-    rc, out, _ = as_user("adm1", "select app.admin_mfa_state();")
-    assert j(out) == {"enrolled": False, "session_valid": False}
+    sid = ba_session("adm1", "s-adm1-no2fa", tfa=False)
+    rc, _, err = as_user("adm1", "select app.admin_dashboard();", mfa=sid)
+    expect_denied(rc, err, "MFA_REQUIRED")
+    owner("delete from auth.session where id='s-adm1-no2fa';")
 
 
-@test("Enrôlement : QR otpauth puis code Google Authenticator → session 2FA")
+@test("Session Better Auth non confirmée par un code TOTP → refus")
 def _():
-    rc, out, err = as_user("adm1", "select app.admin_mfa_begin();")
-    r = j(out)
-    assert r["ok"] and r["otpauth_uri"].startswith("otpauth://totp/FACTURE%20PRO:admin%40facturepro.tg?secret=")
-    STATE["secret"] = r["secret"]
-    rc, out, _ = as_user("adm1", f"select app.admin_mfa_verify('{totp(r['secret'], step_offset=-1)}');")
-    v = j(out)
-    assert v["ok"] and len(v["token"]) == 64, v
-    STATE["mfa"] = v["token"]
+    sid = ba_session("adm1", "s-adm1-nocode", verified=False)
+    rc, _, err = as_user("adm1", "select app.admin_dashboard();", mfa=sid)
+    expect_denied(rc, err, "MFA_REQUIRED")
+
+
+@test("Session confirmée par TOTP → accès admin ; enrôlement journalisé")
+def _():
+    STATE["mfa"] = ba_session("adm1", "s-adm1-ok")
     rc, out, err = as_user("adm1", "select app.admin_dashboard();", mfa=STATE["mfa"])
     assert rc == 0, err
     assert j(out)["users_total"] == 4
-    # Le jeton n'est pas stocké en clair
-    assert owner(f"select count(*) from app.admin_mfa_sessions where token_hash = '{STATE['mfa']}'::bytea;") == "0"
+    rc, _, err = as_user("adm1", "select app.admin_mfa_enrolled();")
+    assert rc == 0, err
+    as_user("adm1", "select app.admin_mfa_enrolled();")  # pas de doublon
+    assert owner("select count(*) from app.audit_log where action='admin.mfa_enrolled';") == "1"
 
 
-@test("2FA : un code déjà utilisé est refusé (anti-rejeu)")
+@test("2FA : validation de plus de 12 h, session expirée ou inconnue → refus")
 def _():
-    code = totp(STATE["secret"], step_offset=-1)
-    rc, out, _ = as_user("adm1", f"select app.admin_mfa_verify('{code}');")
-    assert j(out)["ok"] is False
+    for sid, kw in [("s-old", {"mfa_age": "13 hours"}), ("s-exp", {"expires": "-1 second"})]:
+        ba_session("adm1", sid, **kw)
+        rc, _, err = as_user("adm1", "select app.admin_dashboard();", mfa=sid)
+        expect_denied(rc, err, "MFA_REQUIRED")
+    rc, _, err = as_user("adm1", "select app.admin_dashboard();", mfa="n-existe-pas")
+    expect_denied(rc, err, "MFA_REQUIRED")
 
 
-@test("2FA : impossible de ré-enrôler une 2FA déjà confirmée")
+@test("2FA : la session d'un autre compte n'ouvre rien")
 def _():
-    rc, out, _ = as_user("adm1", "select app.admin_mfa_begin();")
-    assert j(out)["ok"] is False
-
-
-@test("2FA : un faux jeton ou le jeton d'un autre compte n'ouvre rien")
-def _():
-    rc, _, err = as_user("adm1", "select app.admin_dashboard();", mfa="0" * 64)
+    owner("insert into app.users (id,email,role) values ('adm2','second@facturepro.tg','admin');")
+    other = ba_session("adm2", "s-adm2-ok")
+    rc, _, err = as_user("adm1", "select app.admin_dashboard();", mfa=other)
     expect_denied(rc, err, "MFA_REQUIRED")
     rc, _, err = as_user("u1", "select app.admin_dashboard();", mfa=STATE["mfa"])
     expect_denied(rc, err, "réservé aux administrateurs")
 
 
-@test("2FA : 5 codes faux → blocage 15 min, même avec le bon code ensuite")
+@test("2FA : les anciens jetons TOTP maison (0004) n'ouvrent plus rien")
 def _():
-    owner("insert into app.users (id,email,role) values ('adm2','second@facturepro.tg','admin');")
-    as_user("adm2", "select app.admin_mfa_begin();")
+    rc, out, _ = as_user("adm2", "select app.admin_mfa_begin();")
     sec = owner("select app._base32(secret) from app.admin_mfa where user_id='adm2';")
-    for _ in range(5):
-        as_user("adm2", "select app.admin_mfa_verify('000000');")
     rc, out, _ = as_user("adm2", f"select app.admin_mfa_verify('{totp(sec)}');")
-    assert j(out).get("rate_limited") is True, out
+    tok = j(out).get("token")
+    assert tok, out
+    owner("update auth.session set mfa_verified_at = null where id='s-adm2-ok';")
+    rc, _, err = psql(ctx("adm2") + f"select set_config('app.mfa_token', '{tok}', false) \\g /dev/null\n"
+                      "select app.admin_dashboard();")
+    expect_denied(rc, err, "MFA_REQUIRED")
+    owner("update auth.session set mfa_verified_at = now() where id='s-adm2-ok';")
 
 
-@test("2FA : session expirée ou révoquée (déconnexion) → refus")
+@test("Réinitialisation 2FA : réservée au propriétaire, coupe l'accès admin")
 def _():
-    rc, out, _ = as_user("adm1", f"select app.admin_mfa_verify('{totp(STATE['secret'])}');")
-    tok = j(out)["token"]
-    as_user("adm1", "select app.admin_mfa_logout();", mfa=tok)
-    rc, _, err = as_user("adm1", "select app.admin_dashboard();", mfa=tok)
+    rc, _, err = as_user("adm2", "select app.reset_admin_2fa('second@facturepro.tg');", mfa="s-adm2-ok")
+    expect_denied(rc, err, "permission denied")
+    owner("insert into auth.two_factor (id, secret, backup_codes, user_id) values ('tf2','x','y','adm2') on conflict do nothing;")
+    out = owner("select app.reset_admin_2fa('second@facturepro.tg');")
+    assert "réinitialisée" in out
+    assert owner("select count(*) from auth.two_factor where user_id='adm2';") == "0"
+    rc, _, err = as_user("adm2", "select app.admin_dashboard();", mfa="s-adm2-ok")
     expect_denied(rc, err, "MFA_REQUIRED")
-    # expiration
-    rc, out, _ = as_user("adm1", f"select app.admin_mfa_verify('{totp(STATE['secret'], step_offset=1)}');")
-    tok2 = j(out)["token"]
-    owner(f"update app.admin_mfa_sessions set expires_at = now() - interval '1 second' "
-          f"where token_hash = extensions.digest('{tok2}', 'sha256');")
-    rc, _, err = as_user("adm1", "select app.admin_dashboard();", mfa=tok2)
-    expect_denied(rc, err, "MFA_REQUIRED")
+    owner("update auth.\"user\" set two_factor_enabled = true where id='adm2';")
+    owner("update auth.session set mfa_verified_at = now() where id='s-adm2-ok';")
+
+
+@test("Tables Better Auth : aucun droit pour PUBLIC")
+def _():
+    out = owner("""select has_schema_privilege('public', 'auth', 'USAGE'),
+                          has_table_privilege('public', 'auth.session', 'SELECT'),
+                          has_table_privilege('public', 'auth.account', 'SELECT')""")
+    assert out == "f|f|f", out
 
 
 def A(sql):
@@ -557,11 +577,17 @@ def _():
     expect_denied(rc, err, "ajout seul")
 
 
-@test("Retrait du rôle admin : révoque aussi ses sessions 2FA")
+@test("Retrait du rôle admin : révoque aussi ses validations 2FA")
 def _():
+    assert owner("select mfa_verified_at is not null from auth.session where id='s-adm2-ok';") == "t"
     owner("select app.grant_admin('second@facturepro.tg', false);")
-    rc, _, err = as_user("adm2", "select app.admin_mfa_state();")
+    rc, _, err = as_user("adm2", "select app.admin_dashboard();", mfa="s-adm2-ok")
     expect_denied(rc, err, "réservé aux administrateurs")
+    assert owner("select mfa_verified_at is null from auth.session where id='s-adm2-ok';") == "t"
+    owner("select app.grant_admin('second@facturepro.tg', true);")
+    rc, _, err = as_user("adm2", "select app.admin_dashboard();", mfa="s-adm2-ok")
+    expect_denied(rc, err, "MFA_REQUIRED")
+    owner("select app.grant_admin('second@facturepro.tg', false);")
     rc, _, err = psql("select app.grant_admin('admin@facturepro.tg', false);", user="neondb_owner")
     expect_denied(rc, err, "dernier administrateur")
 

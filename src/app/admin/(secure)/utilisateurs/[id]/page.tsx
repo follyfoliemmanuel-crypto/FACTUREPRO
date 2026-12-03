@@ -209,7 +209,7 @@ export default async function UserDetailPage(props: { params: Promise<{ id: stri
         </Panel>
       </div>
       <p className="mt-6 text-xs text-muted-foreground">
-        Les mots de passe et secrets d&apos;authentification ne sont jamais accessibles : ils sont gérés par Neon Auth.{" "}
+        Les mots de passe et secrets d&apos;authentification ne sont jamais accessibles : ils sont gérés (chiffrés) par Better Auth.{" "}
         <Link href={`/admin/journal?cible=${u.id}`} className="font-semibold text-primary hover:underline">
           Voir le journal de ce compte
         </Link>

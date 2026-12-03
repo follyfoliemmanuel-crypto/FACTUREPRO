@@ -20,6 +20,6 @@ select app.bootstrap_first_admin('ton.email@exemple.com');
 -- Retirer le rôle admin (impossible pour le dernier admin actif) :
 --   select app.grant_admin('autre.admin@exemple.com', false);
 -- Téléphone perdu : réinitialiser la 2FA d'un admin (nouvel enrôlement demandé) :
---   select app.reset_admin_mfa('ton.email@exemple.com');
+--   select app.reset_admin_2fa('ton.email@exemple.com');
 -- Vérifier les administrateurs :
 --   select email, role, account_status from app.users where role = 'admin';

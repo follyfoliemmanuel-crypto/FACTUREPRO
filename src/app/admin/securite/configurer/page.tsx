@@ -1,16 +1,13 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { MfaSetupFlow } from "@/components/admin/mfa-forms";
-import { ADMIN_MFA_COOKIE, requireAdminRole } from "@/lib/auth/guards";
-import { dbJson } from "@/lib/db/server";
+import { requireAdminRole } from "@/lib/auth/guards";
+import { adminMfaStep } from "@/lib/auth/mfa-rules";
+import { hasPassword } from "@/lib/auth/mfa";
 
 export default async function MfaSetupPage() {
   const { user } = await requireAdminRole();
-  const state = await dbJson<{ enrolled: boolean; session_valid: boolean }>(
-    { userId: user.id, mfaToken: (await cookies()).get(ADMIN_MFA_COOKIE)?.value ?? null },
-    "app.admin_mfa_state",
-  );
-  if (state.enrolled) redirect(state.session_valid ? "/admin" : "/admin/securite/verifier");
+  const step = adminMfaStep(user);
+  if (step !== "configurer") redirect(step === "ok" ? "/admin" : "/admin/securite/verifier");
   return (
     <>
       <h1 className="font-display text-xl font-extrabold">Activez la double authentification</h1>
@@ -18,7 +15,7 @@ export default async function MfaSetupPage() {
         Obligatoire pour l&apos;administration : en plus de votre mot de passe ou de Google, un code de l&apos;application
         Google Authenticator sera demandé.
       </p>
-      <MfaSetupFlow />
+      <MfaSetupFlow needsPassword={await hasPassword(user.id)} />
     </>
   );
 }

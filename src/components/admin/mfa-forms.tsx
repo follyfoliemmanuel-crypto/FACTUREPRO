@@ -15,10 +15,11 @@ function Submit({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function CodeForm({ autoFocus = true }: { autoFocus?: boolean }) {
+export function CodeForm({ autoFocus = true, next = "/admin" }: { autoFocus?: boolean; next?: string }) {
   const [state, action] = React.useActionState<VerifyState, FormData>(verifyMfaCode, {});
   return (
     <form action={action} className="space-y-3">
+      <input type="hidden" name="next" value={next} />
       <label htmlFor="code" className="text-sm font-semibold">
         Code à 6 chiffres
       </label>
@@ -42,27 +43,25 @@ export function CodeForm({ autoFocus = true }: { autoFocus?: boolean }) {
   );
 }
 
-export function MfaSetupFlow() {
-  const [setup, setSetup] = React.useState<MfaSetup | null>(null);
-  const [loading, setLoading] = React.useState(false);
+export function MfaSetupFlow({ needsPassword }: { needsPassword: boolean }) {
+  const [setup, start] = React.useActionState<MfaSetup, FormData>(beginMfaSetup, {});
 
-  if (!setup?.qrDataUrl) {
+  if (!setup.qrDataUrl) {
     return (
-      <div className="space-y-3">
-        {setup?.error && <p role="alert" className="text-sm text-destructive">{setup.error}</p>}
-        <Button
-          size="lg"
-          className="w-full"
-          loading={loading}
-          onClick={async () => {
-            setLoading(true);
-            setSetup(await beginMfaSetup());
-            setLoading(false);
-          }}
-        >
+      <form action={start} className="space-y-3">
+        {needsPassword && (
+          <div className="space-y-1">
+            <label htmlFor="password" className="text-sm font-semibold">
+              Votre mot de passe
+            </label>
+            <Input id="password" name="password" type="password" autoComplete="current-password" required />
+          </div>
+        )}
+        {setup.error && <p role="alert" className="text-sm text-destructive">{setup.error}</p>}
+        <Submit>
           <QrCode /> Afficher mon QR code
-        </Button>
-      </div>
+        </Submit>
+      </form>
     );
   }
 

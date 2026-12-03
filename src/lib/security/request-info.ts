@@ -70,11 +70,22 @@ export async function sessionRef(sessionId: string | null | undefined): Promise<
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 40);
 }
 
-/** Classe une erreur Neon Auth : identifiants refusés (comptés) ou incident technique (non compté). */
+/** Classe une erreur Better Auth : identifiants refusés (comptés) ou incident technique (non compté). */
 export function isCredentialError(err: { code?: unknown; status?: unknown; message?: unknown } | null | undefined): boolean {
   if (!err) return false;
   const text = `${String(err.code ?? "")} ${String(err.message ?? "")}`;
   if (/INVALID_EMAIL_OR_PASSWORD|INVALID_PASSWORD|USER_NOT_FOUND|CREDENTIAL|invalid email or password/i.test(text)) return true;
   const status = Number(err.status);
   return status === 401 || status === 403;
+}
+
+/** Extrait code / statut HTTP d'une erreur Better Auth (APIError) sans dépendre de sa classe. */
+export function authErrorInfo(e: unknown): { code: string; status: number; message: string } {
+  const err = (e ?? {}) as { statusCode?: unknown; status?: unknown; body?: { code?: unknown; message?: unknown }; message?: unknown };
+  const status = typeof err.statusCode === "number" ? err.statusCode : Number(err.status) || 0;
+  return {
+    code: String(err.body?.code ?? ""),
+    status,
+    message: String(err.body?.message ?? err.message ?? ""),
+  };
 }

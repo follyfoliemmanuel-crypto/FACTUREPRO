@@ -1,7 +1,7 @@
 "use server";
 /**
  * Actions administrateur. Triple contrôle :
- *  1. adminActionContext() : session Neon Auth + rôle admin relu en base ;
+ *  1. adminActionContext() : session Better Auth + 2FA + rôle admin relu en base ;
  *  2. le jeton 2FA (cookie httpOnly) est transmis à la base ;
  *  3. chaque fonction SQL revérifie rôle + 2FA (app.require_admin) et journalise.
  * Les entrées sont validées ici ET dans la base. Aucune date n'est acceptée :

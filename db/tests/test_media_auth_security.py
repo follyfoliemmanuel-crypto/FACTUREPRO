@@ -384,6 +384,17 @@ def _():
     assert int(owner("select count(*) from app.auth_events;")) == before - 2
 
 
+@test("0006 : un compte créé par Better Auth (pas encore dans le miroir) est reconnu par la surveillance")
+def _():
+    owner("""insert into auth."user" (id, name, email) values ('ba-only', 'Nouveau', 'nouveau@example.tg')
+             on conflict do nothing;""")
+    rc, out, err = psql("select app.auth_record('login_failure', 'failure', 'invalid_password', 'password', "
+                        "'Nouveau@Example.tg', '203.0.113.77', 'ua', 'Chrome', 'Android', 'mobile', null, '{}');")
+    assert rc == 0, err
+    row = owner("select failure_reason, user_id, email from app.auth_events where ip = '203.0.113.77' order by id desc limit 1;")
+    assert row == "invalid_password|ba-only|nouveau@example.tg", row
+
+
 if __name__ == "__main__":
     print("Préparation (schéma complet + scénario admin)…")
     base.setup()

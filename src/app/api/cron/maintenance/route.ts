@@ -4,7 +4,8 @@ import { dbJson, dbRows } from "@/lib/db/server";
 
 /**
  * Tâche planifiée quotidienne (Vercel Cron, voir vercel.json) :
- *  1. purge des journaux de connexion selon la durée de conservation configurée ;
+ *  1. purge des journaux de connexion selon la durée de conservation configurée,
+ *     et des sessions / jetons Better Auth expirés ;
  *  2. reprise des suppressions Cloudinary en échec (fichiers déjà retirés et
  *     non référencés uniquement, 20 au maximum par passage : jamais en masse).
  * Protégée par CRON_SECRET (Vercel envoie « Authorization: Bearer <CRON_SECRET> »).
@@ -23,6 +24,7 @@ export async function GET(req: Request) {
   if (!authorized(req)) return new Response("Unauthorized", { status: 401 });
 
   const purge = await dbJson<Record<string, unknown>>({ userId: null }, "app.purge_security_logs");
+  const authPurge = await dbJson<Record<string, unknown>>({ userId: null }, "app.purge_auth_tables");
 
   let deleted = 0;
   let failed = 0;
@@ -39,5 +41,5 @@ export async function GET(req: Request) {
       failed++;
     }
   }
-  return Response.json({ purge, media: { deleted, failed } });
+  return Response.json({ purge, auth: authPurge, media: { deleted, failed } });
 }

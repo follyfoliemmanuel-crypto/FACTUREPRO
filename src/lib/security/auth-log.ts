@@ -5,9 +5,9 @@ import { clientIp, parseUserAgent, type UaInfo } from "./request-info";
 
 /**
  * Journalisation des événements d'authentification, CÔTÉ SERVEUR.
- * Neon Auth n'expose pas de flux d'événements de connexion : seuls les événements
- * qui passent par les actions serveur de FACTURE PRO (ou une nouvelle session vue
- * par le serveur) sont enregistrés. Jamais de mot de passe, de code ni de jeton.
+ * Les connexions par mot de passe passent toutes par les actions serveur de
+ * FACTURE PRO ; les connexions Google sont enregistrées à la première requête
+ * de la nouvelle session (app.ensure_user_session). Jamais de mot de passe, de code ni de jeton.
  */
 export interface RequestContext extends UaInfo {
   ip: string | null;

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SignInForm } from "@/components/auth/auth-forms";
+import { googleEnabled } from "@/lib/auth/auth";
 
 export const metadata: Metadata = { title: "Connexion" };
 
@@ -16,7 +17,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           Mot de passe modifié. Connectez-vous avec votre nouveau mot de passe.
         </p>
       )}
-      <SignInForm next={next} />
+      <SignInForm next={next} google={googleEnabled()} />
     </>
   );
 }

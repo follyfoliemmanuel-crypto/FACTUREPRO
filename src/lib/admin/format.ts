@@ -68,7 +68,7 @@ export const FAILURE_LABELS: Record<string, string> = {
   unknown_email: "Adresse e-mail inexistante",
   rate_limited: "Limite de tentatives",
   locked: "Tentative pendant un blocage",
-  provider_error: "Incident Neon Auth",
+  provider_error: "Incident du service de connexion",
   validation: "Données invalides",
   email_taken: "Adresse déjà utilisée",
   invalid_token: "Lien invalide ou expiré",
