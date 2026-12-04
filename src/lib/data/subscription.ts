@@ -1,0 +1,122 @@
+import "server-only";
+import { createHash, randomInt } from "node:crypto";
+import { and, count, desc, eq, gt, sql } from "drizzle-orm";
+import { db, type Tx } from "@/db";
+import { activationCodes, auditLog, payments, profiles } from "@/db/schema";
+import { normalizeTogoPhone } from "@/lib/phone";
+import { SUBSCRIPTION_DURATION_DAYS, SUBSCRIPTION_PRICE_FCFA } from "@/lib/subscription";
+import { audit } from "./audit";
+
+export type Payment = typeof payments.$inferSelect;
+
+/** Prolonge l'abonnement de 30 jours à partir de max(maintenant, fin actuelle). */
+export async function extendSubscription(tx: Tx, userId: string, days = SUBSCRIPTION_DURATION_DAYS): Promise<Date> {
+  const [row] = await tx
+    .update(profiles)
+    .set({
+      subscriptionEndsAt: sql`greatest(coalesce(${profiles.subscriptionEndsAt}, now()), now()) + make_interval(days => ${days})`,
+      updatedAt: sql`now()`,
+    })
+    .where(eq(profiles.userId, userId))
+    .returning({ end: profiles.subscriptionEndsAt });
+  if (!row?.end) throw new Error("Profil introuvable");
+  return row.end;
+}
+
+// --- Codes d'activation ------------------------------------------------------
+
+const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sans 0/O, 1/I
+
+/** Format : FP-XXXX-XXXX-XXXX (60 bits d'aléa, tirage cryptographique). */
+export function generateCode(): string {
+  const part = () => Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
+  return `FP-${part()}-${part()}-${part()}`;
+}
+
+/** Normalise la saisie (espaces, tirets, minuscules) ; null si le format est impossible. */
+export function normalizeCode(raw: unknown): string | null {
+  const s = String(raw ?? "").toUpperCase().replace(/[\s-]/g, "");
+  const body = s.startsWith("FP") ? s.slice(2) : s;
+  if (!/^[A-Z0-9]{12}$/.test(body)) return null;
+  return `FP-${body.slice(0, 4)}-${body.slice(4, 8)}-${body.slice(8)}`;
+}
+
+export const hashCode = (code: string) => createHash("sha256").update(code).digest("hex");
+
+export const CODE_ATTEMPTS_PER_HOUR = 5;
+
+export type RedeemResult = { ok: true; endsAt: Date } | { ok: false; error: string };
+
+/**
+ * Activation par code : au plus 5 essais ratés par heure et par compte,
+ * code à usage unique (verrou de ligne : deux utilisations simultanées impossibles).
+ */
+export async function redeemCode(userId: string, raw: unknown): Promise<RedeemResult> {
+  const [{ failures }] = await db
+    .select({ failures: count() })
+    .from(auditLog)
+    .where(and(eq(auditLog.actorId, userId), eq(auditLog.action, "code.failed"), gt(auditLog.createdAt, sql`now() - interval '1 hour'`)));
+  if (failures >= CODE_ATTEMPTS_PER_HOUR) {
+    return { ok: false, error: "Trop d'essais. Réessayez dans une heure ou contactez le support." };
+  }
+  const code = normalizeCode(raw);
+  const result = code
+    ? await db.transaction(async (tx) => {
+        const [c] = await tx
+          .select()
+          .from(activationCodes)
+          .where(eq(activationCodes.codeHash, hashCode(code)))
+          .for("update");
+        if (!c || c.status !== "active") return null;
+        await tx
+          .update(activationCodes)
+          .set({ status: "used", usedBy: userId, usedAt: sql`now()` })
+          .where(eq(activationCodes.id, c.id));
+        const endsAt = await extendSubscription(tx, userId);
+        await audit(userId, "code.redeemed", c.id, { hint: c.hint }, tx);
+        return endsAt;
+      })
+    : null;
+  if (!result) {
+    await audit(userId, "code.failed");
+    return { ok: false, error: "Code invalide ou déjà utilisé." };
+  }
+  return { ok: true, endsAt: result };
+}
+
+// --- Paiements déclarés --------------------------------------------------------
+
+export const MAX_PENDING_PAYMENTS = 3;
+
+export async function declarePayment(
+  userId: string,
+  raw: { method?: unknown; phone?: unknown; reference?: unknown },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const method = raw.method === "flooz" || raw.method === "tmoney" ? raw.method : null;
+  if (!method) return { ok: false, error: "Choisissez Flooz ou TMoney." };
+  const phone = normalizeTogoPhone(String(raw.phone ?? ""));
+  if (!phone.ok) return { ok: false, error: `Numéro utilisé pour payer : ${phone.error}` };
+  const reference = String(raw.reference ?? "").trim().toUpperCase().replace(/\s+/g, "");
+  if (!/^[A-Z0-9.\-_/]{4,40}$/.test(reference)) {
+    return { ok: false, error: "Référence de transaction invalide (4 à 40 lettres ou chiffres, reçue par SMS)." };
+  }
+  const [{ pending }] = await db
+    .select({ pending: count() })
+    .from(payments)
+    .where(and(eq(payments.userId, userId), eq(payments.status, "pending")));
+  if (pending >= MAX_PENDING_PAYMENTS) {
+    return { ok: false, error: "Vous avez déjà des paiements en cours de vérification. Patientez leur validation." };
+  }
+  const inserted = await db
+    .insert(payments)
+    .values({ userId, method, payerPhone: phone.national, reference, amount: SUBSCRIPTION_PRICE_FCFA })
+    .onConflictDoNothing()
+    .returning({ id: payments.id });
+  if (!inserted.length) return { ok: false, error: "Cette référence de transaction a déjà été déclarée." };
+  await audit(userId, "payment.declared", inserted[0].id, { method, reference });
+  return { ok: true };
+}
+
+export async function myPayments(userId: string, limit = 10): Promise<Payment[]> {
+  return db.select().from(payments).where(eq(payments.userId, userId)).orderBy(desc(payments.createdAt)).limit(limit);
+}

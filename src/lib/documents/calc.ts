@@ -1,6 +1,6 @@
 /**
  * Calculs des montants. Fonctions pures, partagées par l'interface (calcul
- * instantané) et — en phase 4 — par le serveur qui recalculera tout avant
+ * instantané) et par le serveur (src/lib/data/documents.ts) qui recalcule tout avant
  * sauvegarde sans jamais réutiliser les totaux envoyés par le navigateur.
  *
  * Le FCFA n'a pas de subdivision : tous les montants sont des entiers.
@@ -64,7 +64,7 @@ export function meaningfulItems(items: LineItem[]): LineItem[] {
   return items.filter((it) => it.description.trim() || it.unitPrice || it.quantity);
 }
 
-/** Format d'affichage d'un numéro (la génération sera côté serveur, phase 4). */
+/** Format d'un numéro (attribué côté serveur, voir src/lib/data/documents.ts). */
 export function formatNumero(type: DocumentType, sequence: number): string {
   return `${DOCUMENT_PREFIX[type]}-${String(sequence).padStart(3, "0")}`;
 }

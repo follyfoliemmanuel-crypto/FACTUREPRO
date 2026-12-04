@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CodeForm } from "@/components/admin/mfa-forms";
-import { readSessionUser } from "@/lib/auth/auth";
+import { getCurrent } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Code de vérification", robots: { index: false } };
 
@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Code de vérification", robots: { in
 export default async function SignInTotpPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const raw = (await searchParams).next ?? "";
   const next = raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/\\") ? raw : "/admin";
-  if (await readSessionUser()) redirect(next);
+  if (await getCurrent()) redirect(next);
   return (
     <>
       <h1 className="mb-1 font-display text-2xl font-extrabold">Code de vérification</h1>

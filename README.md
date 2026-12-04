@@ -1,101 +1,71 @@
 # FACTURE PRO
 
 Devis et factures professionnels en FCFA, envoyés sur WhatsApp — pour les artisans, commerçants et prestataires du Togo.
+Abonnement unique : **2 000 FCFA / mois**, activé par paiement Flooz/TMoney vérifié ou par code.
 
-**Stack : Next.js 16 · React 19 · Neon Postgres (Drizzle) · Better Auth · Cloudinary — déployé sur Vercel.**
+**Stack : Next.js 16 · Neon Postgres (Drizzle) · Better Auth · Cloudinary — sur Vercel.**
+Deux services seulement à brancher : Neon (depuis Vercel) et Cloudinary.
 
-## Déployer sur Vercel (≈ 10 minutes)
+## Déployer sur Vercel
 
-1. **Importer le dépôt** dans Vercel (*Add New → Project*). Si ce premier déploiement échoue faute de base, c'est normal : on le relance à l'étape 4.
-2. **Base de données** : *Storage → Create → Neon* puis *Connect* au projet.
-   `DATABASE_URL` est créée automatiquement (option : une branche de base par déploiement de prévisualisation).
-3. **Variables** (*Settings → Environment Variables*) :
-   | Variable | Valeur |
-   |---|---|
-   | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
-   | `CLOUDINARY_CLOUD_NAME` / `_API_KEY` / `_API_SECRET` | console Cloudinary |
-   | `CRON_SECRET` | `openssl rand -hex 24` |
-   | `PAYMENT_FLOOZ_NUMBER` / `PAYMENT_TMONEY_NUMBER` | vos numéros |
-   | `GOOGLE_CLIENT_ID` / `_SECRET` *(optionnel)* | Google Cloud → ID client OAuth « Web », redirection `https://<domaine>/api/auth/callback/google` |
-   | `RESEND_API_KEY` + `EMAIL_FROM` *(optionnel)* | Resend (Vercel Marketplace) pour « mot de passe oublié » |
-   | `BETTER_AUTH_URL` *(si domaine perso)* | `https://facturepro.tg` |
-4. **Deploy** (ou *Redeploy*). Le build applique tout seul les migrations SQL (`scripts/migrate.mjs`) puis construit l'app.
-5. **Premier administrateur** : inscrivez-vous dans l'app, ouvrez-la une fois, puis sur votre ordinateur :
+1. **Importer le dépôt** dans Vercel (*Add New → Project*).
+2. **Base** : *Storage → Create → Neon → Connect* au projet (`DATABASE_URL` est créée seule).
+3. **Variables** (*Settings → Environment Variables*), voir `.env.example` :
+   - `BETTER_AUTH_SECRET` — `openssl rand -base64 32` (obligatoire)
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+   - `PAYMENT_FLOOZ_NUMBER`, `PAYMENT_TMONEY_NUMBER`
+   - optionnel : `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY` / `EMAIL_FROM`, `BETTER_AUTH_URL` (domaine perso)
+4. **Redeploy.** Le build crée les tables tout seul (`scripts/migrate.mjs`) puis construit l'application.
+5. **Premier administrateur** : inscrivez-vous dans l'application, puis sur votre ordinateur :
    ```bash
+   npm install
    vercel env pull .env.local
    npm run admin -- promote ton.email@exemple.com
    ```
-   Allez sur `/admin` : scannez le QR code avec Google Authenticator. C'est tout.
+   Ouvrez `/admin` et scannez le QR code avec Google Authenticator.
 
-Téléphone perdu : `npm run admin -- reset-2fa ton.email@exemple.com`.
-L'ancien fichier `db/facturepro_neon_setup.sql` n'est plus nécessaire (une base déjà installée avec lui est mise à niveau automatiquement).
+Téléphone perdu : `npm run admin -- reset-2fa ton.email@exemple.com` · retirer un admin : `npm run admin -- revoke email`.
 
-## Développer en local
+## Développer
 
-Prérequis : **Node.js 22.9+**.
-
-```bash
-npm install            # copie aussi le worker pdf.js dans public/ (postinstall)
-vercel env pull .env.local   # ou copiez .env.example
-npm run db:migrate     # applique db/migrations sur DATABASE_URL
-npm run dev            # http://localhost:3000
-npm run db:studio      # explorer la base (Drizzle Studio)
-npm test               # tests ; + intégration Postgres si TEST_DATABASE_URL est définie
-npm run test:db        # sécurité SQL (PostgreSQL 16 local)
-npm run typecheck && npm run lint
-```
-
-Rapport visuel du moteur de couleurs sur 7 logos de test :
+Node.js 22.9+.
 
 ```bash
-npx tsx tests/brand-report.ts   # → tests/output/brand-report.html
+npm install
+vercel env pull .env.local     # ou : cp .env.example .env.local
+npm run db:migrate             # crée les tables sur DATABASE_URL
+npm run dev                    # http://localhost:3000
+npm test                       # tests ; + tests sur Postgres réel avec TEST_DATABASE_URL
+npm run typecheck              # à lancer avant de pousser (le build Vercel ne bloque pas sur les types)
+npm run db:studio              # explorer la base
 ```
 
-## Structure
+## Organisation
 
 ```
 src/
-  app/                      Routes (App Router)
-    page.tsx                Page d'accueil publique
-    (app)/                  Espace de travail (navigation latérale / barre basse mobile)
-      tableau-de-bord/  documents/  documents/nouveau/  clients/
-      entreprise/  entreprise/design/  abonnement/
-  components/
-    ui/                     Design system (base shadcn/ui)
-    layout/                 Coque de l'application, états vides
-    documents/              Éditeur, lignes, dialogue WhatsApp
-    brand/                  Smart Brand Design (studio, import du logo, aperçus)
-    company/                Formulaire « Mon entreprise »
+  app/
+    (auth)/       connexion, inscription, mot de passe oublié, code 2FA
+    (app)/        tableau de bord, documents, clients, entreprise, design (abonnement actif requis)
+    (compte)/     abonnement (connexion requise)
+    admin/        paiements, utilisateurs, codes, journal (admin + 2FA requis)
+    api/auth/     Better Auth (liste blanche de points d'entrée)
+  db/             Drizzle : connexion, tables Better Auth (auth) et application (fp)
   lib/
-    brand/                  MOTEUR SMART BRAND DESIGN (TypeScript pur, testé)
-      color.ts              Conversions sRGB / OKLab / OKLCH, contraste WCAG
-      extract.ts            Analyse des pixels, détection du fond, K-means++ pondéré
-      palette.ts            Rôles des couleurs, palette harmonisée, contrôle du contraste
-      styles.ts             Les 3 styles (Classique, Moderne, Élégant) → DocumentTheme
-      settings.ts           Préférences : appliquer, personnaliser, restaurer, régénérer
-      defaults.ts           Valeurs de secours (seules couleurs codées en dur)
-      browser.ts            Lecture du logo via canvas (navigateur uniquement)
-    documents/              Types, calculs (FCFA entiers), validation, exemple
-    phone.ts                Numéros togolais (+228, 8 chiffres)
-    whatsapp.ts             Message et lien wa.me
-    amount-in-words.ts      Montant en toutes lettres
-    format.ts               Formats FCFA / dates identiques écran et PDF
-    workspace/              Brouillon local de l'éditeur
-    auth/                   Better Auth (auth.ts), gardes, 2FA admin, liste blanche HTTP
-    db/server.ts            Appels aux fonctions SQL métier (identité fixée par transaction)
-  db/                       Drizzle : connexion (index.ts) et tables Better Auth (schema.ts)
-db/migrations/              SQL versionné, appliqué au build (source de vérité du schéma)
-scripts/                    migrate.mjs (build), admin.mjs (propriétaire)
-  pdf/
-    document-pdf.tsx        Le document PDF (@react-pdf/renderer) — source unique du rendu
-    render-client.tsx       Génération du PDF dans le navigateur (chargement différé)
-    pdf-canvas.tsx          Aperçu : affichage du vrai PDF via pdf.js
-tests/                      Tests node:test (exécutés avec tsx)
+    auth/         Better Auth, gardes d'accès, 2FA admin
+    data/         toute la logique métier serveur (profil, clients, documents, abonnement, admin)
+    brand/        moteur Smart Brand Design (analyse du logo, palettes, 3 styles)
+    documents/    calculs FCFA, validation, statuts
+  pdf/            génération du PDF (navigateur) et aperçu fidèle (pdf.js servi depuis public/pdfjs)
+db/migrations/    SQL versionné, appliqué au build
+scripts/          migrate.mjs (build), admin.mjs (propriétaire)
 ```
 
-## Principes
+## Sécurité, en bref
 
-- **Aperçu = PDF téléchargé** : l'aperçu affiche le fichier PDF réellement généré (pdf.js sur canvas), pas une imitation HTML.
-- **Aucune couleur codée en dur** dans le PDF : tout vient de `DocumentTheme`.
-- **Calculs en FCFA entiers**, logique partagée pour le recalcul côté serveur (phase 4).
-- **Rien de simulé** : les écrans des phases suivantes affichent un bandeau « Phase N » et aucun chiffre factice.
+- L'identité vient toujours de la session Better Auth vérifiée côté serveur ; rôle, statut et abonnement sont relus en base à chaque page et action.
+- Chaque requête filtre par l'utilisateur connecté : un compte ne peut ni lire ni modifier les données d'un autre (testé).
+- Numéros de documents attribués en transaction verrouillée ; montants recalculés par le serveur.
+- Codes d'activation stockés sous forme d'empreinte, usage unique, 5 essais ratés par heure.
+- Administration : rôle en base + code Google Authenticator par session (12 h) ; les actions sensibles sont journalisées.
+- Tentatives de connexion limitées par Better Auth (stockage dans Neon). Aucun secret côté navigateur.

@@ -1,23 +1,15 @@
-import type { Metadata } from "next";
 import { AdminShell } from "@/components/admin/admin-shell";
-import { requireAdmin } from "@/lib/auth/guards";
-import { dbJson } from "@/lib/db/server";
+import { requireAdmin } from "@/lib/auth/session";
+import { adminStats } from "@/lib/data/admin";
 
-export const metadata: Metadata = {
-  title: { default: "Administration", template: "%s · Admin FACTURE PRO" },
-  robots: { index: false, follow: false },
-};
+export const metadata = { title: { default: "Administration", template: "%s · Admin FACTURE PRO" }, robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-export default async function AdminSecureLayout({ children }: { children: React.ReactNode }) {
-  // Rôle admin (base) + session 2FA valide, sinon redirection / 404.
-  const { user, ctx } = await requireAdmin();
-  const [stats, security] = await Promise.all([
-    dbJson<{ payments_pending: number }>(ctx, "app.admin_dashboard"),
-    dbJson<{ open_alerts: number }>(ctx, "app.admin_security_overview"),
-  ]);
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const { user } = await requireAdmin();
+  const stats = await adminStats();
   return (
-    <AdminShell email={user.email} pendingPayments={stats.payments_pending} openAlerts={Number(security.open_alerts)}>
+    <AdminShell email={user.email} pendingPayments={stats.pendingPayments}>
       {children}
     </AdminShell>
   );

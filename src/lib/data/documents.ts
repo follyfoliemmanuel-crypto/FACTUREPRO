@@ -1,0 +1,172 @@
+import "server-only";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { DOCUMENT_STATUSES, clients, documents, profiles, type DocumentStatus } from "@/db/schema";
+import { computeTotals, formatNumero, meaningfulItems, validateDraft, MAX_LINES } from "@/lib/documents/calc";
+import type { DocumentDraft, DocumentType, LineItem } from "@/lib/documents/types";
+import { normalizeTogoPhone } from "@/lib/phone";
+import { isUuid } from "./clients";
+import { STATUSES_BY_TYPE } from "@/lib/documents/status";
+
+export { STATUSES_BY_TYPE, STATUS_LABEL } from "@/lib/documents/status";
+
+export type DocumentRow = typeof documents.$inferSelect;
+
+export interface DocumentInput {
+  id?: unknown;
+  type?: unknown;
+  date?: unknown;
+  clientId?: unknown;
+  client?: { name?: unknown; phone?: unknown; neighborhood?: unknown };
+  items?: unknown;
+  discount?: unknown;
+  notes?: unknown;
+}
+
+/** Reconstruit un brouillon propre à partir d'une saisie inconnue (jamais de confiance au navigateur). */
+export function parseDocumentInput(input: DocumentInput): DocumentDraft {
+  const rawItems = Array.isArray(input.items) ? input.items.slice(0, MAX_LINES + 1) : [];
+  const items: LineItem[] = rawItems.map((it, i) => {
+    const r = (it ?? {}) as Record<string, unknown>;
+    return {
+      id: typeof r.id === "string" && r.id.length <= 64 ? r.id : `l${i}`,
+      description: String(r.description ?? "").slice(0, 301),
+      quantity: Number(r.quantity),
+      unitPrice: Number(r.unitPrice),
+    };
+  });
+  return {
+    type: input.type === "facture" ? "facture" : input.type === "devis" ? "devis" : ("?" as DocumentType),
+    numero: null,
+    date: String(input.date ?? ""),
+    client: {
+      name: String(input.client?.name ?? "").trim().slice(0, 121),
+      phone: String(input.client?.phone ?? "").trim().slice(0, 30),
+      neighborhood: String(input.client?.neighborhood ?? "").trim().slice(0, 120),
+    },
+    items,
+    discount: Number(input.discount ?? 0),
+    notes: String(input.notes ?? "").slice(0, 1001),
+  };
+}
+
+export type SaveResult =
+  | { ok: true; id: string; numero: string }
+  | { ok: false; error: string; errors?: Record<string, string | undefined> };
+
+/**
+ * Enregistre un devis / une facture. Le serveur revalide tout, recalcule les
+ * montants et attribue le numéro (DEV-001, FAC-001…) dans une transaction qui
+ * verrouille le profil : deux enregistrements simultanés ne peuvent pas obtenir
+ * le même numéro.
+ */
+export async function saveDocument(userId: string, input: DocumentInput): Promise<SaveResult> {
+  const draft = parseDocumentInput(input);
+  const errors: Record<string, string | undefined> = { ...validateDraft(draft) };
+  if (draft.client.phone) {
+    const p = normalizeTogoPhone(draft.client.phone);
+    if (p.ok) draft.client.phone = p.national;
+    else errors["client.phone"] = p.error;
+  }
+  if (Object.values(errors).some(Boolean)) return { ok: false, error: "Document incomplet.", errors };
+
+  const items = meaningfulItems(draft.items);
+  const totals = computeTotals(items, draft.discount);
+  const clientId = isUuid(input.clientId) ? input.clientId : null;
+
+  return db.transaction(async (tx) => {
+    // Le client choisi doit appartenir à l'utilisateur.
+    let ownedClientId: string | null = null;
+    if (clientId) {
+      const [c] = await tx.select({ id: clients.id }).from(clients).where(and(eq(clients.id, clientId), eq(clients.userId, userId)));
+      ownedClientId = c?.id ?? null;
+    }
+    const values = {
+      client: draft.client,
+      clientId: ownedClientId,
+      issueDate: draft.date,
+      items,
+      discount: totals.discount,
+      total: totals.total,
+      notes: draft.notes,
+      updatedAt: sql`now()`,
+    };
+
+    if (input.id !== undefined && input.id !== null && input.id !== "") {
+      if (!isUuid(input.id)) return { ok: false as const, error: "Document introuvable." };
+      // Le type et le numéro d'un document existant ne changent jamais.
+      const [row] = await tx
+        .update(documents)
+        .set(values)
+        .where(and(eq(documents.id, input.id), eq(documents.userId, userId)))
+        .returning({ id: documents.id, numero: documents.numero });
+      return row ? { ok: true as const, ...row } : { ok: false as const, error: "Document introuvable." };
+    }
+
+    const [p] = await tx
+      .select({ devis: profiles.nextDevisNumber, facture: profiles.nextFactureNumber })
+      .from(profiles)
+      .where(eq(profiles.userId, userId))
+      .for("update");
+    if (!p) return { ok: false as const, error: "Profil introuvable." };
+    const seq = draft.type === "devis" ? p.devis : p.facture;
+    const numero = formatNumero(draft.type, seq);
+    await tx
+      .update(profiles)
+      .set(draft.type === "devis" ? { nextDevisNumber: seq + 1 } : { nextFactureNumber: seq + 1 })
+      .where(eq(profiles.userId, userId));
+    const [row] = await tx
+      .insert(documents)
+      .values({ userId, type: draft.type, numero, ...values })
+      .returning({ id: documents.id, numero: documents.numero });
+    return { ok: true as const, ...row };
+  });
+}
+
+export async function listDocuments(
+  userId: string,
+  filter: { type?: DocumentType; status?: DocumentStatus } = {},
+  limit = 200,
+): Promise<DocumentRow[]> {
+  const conds = [eq(documents.userId, userId)];
+  if (filter.type) conds.push(eq(documents.type, filter.type));
+  if (filter.status) conds.push(eq(documents.status, filter.status));
+  return db.select().from(documents).where(and(...conds)).orderBy(desc(documents.createdAt)).limit(limit);
+}
+
+export async function getDocument(userId: string, id: unknown): Promise<DocumentRow | null> {
+  if (!isUuid(id)) return null;
+  const [d] = await db.select().from(documents).where(and(eq(documents.id, id), eq(documents.userId, userId)));
+  return d ?? null;
+}
+
+export async function setDocumentStatus(userId: string, id: unknown, status: unknown): Promise<boolean> {
+  if (!isUuid(id) || !DOCUMENT_STATUSES.includes(status as DocumentStatus)) return false;
+  const doc = await getDocument(userId, id);
+  if (!doc || !STATUSES_BY_TYPE[doc.type].includes(status as DocumentStatus)) return false;
+  await db
+    .update(documents)
+    .set({ status: status as DocumentStatus, updatedAt: sql`now()` })
+    .where(and(eq(documents.id, id), eq(documents.userId, userId)));
+  return true;
+}
+
+export async function deleteDocument(userId: string, id: unknown): Promise<boolean> {
+  if (!isUuid(id)) return false;
+  const rows = await db.delete(documents).where(and(eq(documents.id, id), eq(documents.userId, userId))).returning({ id: documents.id });
+  return rows.length > 0;
+}
+
+/** Chiffres du tableau de bord (montants en FCFA entiers). */
+export async function documentStats(userId: string) {
+  const [s] = await db
+    .select({
+      devis: sql<number>`count(*) filter (where ${documents.type} = 'devis')::int`,
+      factures: sql<number>`count(*) filter (where ${documents.type} = 'facture')::int`,
+      paid: sql<number>`coalesce(sum(${documents.total}) filter (where ${documents.type} = 'facture' and ${documents.status} = 'paye'), 0)::bigint`,
+      unpaid: sql<number>`coalesce(sum(${documents.total}) filter (where ${documents.type} = 'facture' and ${documents.status} in ('brouillon','envoye')), 0)::bigint`,
+    })
+    .from(documents)
+    .where(eq(documents.userId, userId));
+  return { devis: s.devis, factures: s.factures, paid: Number(s.paid), unpaid: Number(s.unpaid) };
+}

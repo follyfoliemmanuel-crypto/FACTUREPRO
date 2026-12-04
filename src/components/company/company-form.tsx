@@ -9,45 +9,21 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { LogoUploader } from "@/components/brand/logo-uploader";
 import type { CompanyInfo } from "@/lib/documents/types";
-import { normalizeTogoPhone } from "@/lib/phone";
+import { validateCompany, type CompanyErrors as Errors } from "@/lib/company";
+import { saveCompanyAction } from "@/app/(app)/actions";
 import { useWorkspace } from "@/lib/workspace/workspace-context";
 import { cn } from "@/lib/utils";
 
-type Errors = Partial<Record<keyof CompanyInfo, string>>;
-
-/** Validation partagée (réutilisée côté serveur en phase 3). */
-export function validateCompany(c: CompanyInfo): Errors {
-  const e: Errors = {};
-  if (!c.name.trim()) e.name = "Indiquez le nom de votre entreprise ou activité.";
-  else if (c.name.length > 120) e.name = "120 caractères maximum.";
-  if (!c.phone.trim()) e.phone = "Le numéro de téléphone est nécessaire sur vos documents.";
-  for (const k of ["phone", "floozNumber", "tmoneyNumber"] as const) {
-    if (c[k].trim() && !e[k]) {
-      const p = normalizeTogoPhone(c[k]);
-      if (!p.ok) e[k] = p.error;
-    }
-  }
-  if (c.slogan.length > 140) e.slogan = "140 caractères maximum.";
-  return e;
-}
-
 export function CompanyForm() {
-  const { company, setCompany, hydrated, pendingProposal, storageError } = useWorkspace();
+  const { company, setCompany, pendingProposal } = useWorkspace();
   const toast = useToast();
   const [form, setForm] = React.useState<CompanyInfo>(company);
   const [errors, setErrors] = React.useState<Errors>({});
   const [saving, setSaving] = React.useState(false);
 
-  // Le brouillon local est lu après le premier rendu : on initialise le formulaire une seule fois.
-  const [wasHydrated, setWasHydrated] = React.useState(hydrated);
-  if (hydrated && !wasHydrated) {
-    setWasHydrated(true);
-    setForm(company);
-  }
-
   const set = (k: keyof CompanyInfo) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
     const errs = validateCompany(form);
@@ -57,15 +33,28 @@ export function CompanyForm() {
       return;
     }
     setSaving(true);
-    const normalized = { ...form };
-    for (const k of ["phone", "floozNumber", "tmoneyNumber"] as const) {
-      const p = normalizeTogoPhone(form[k]);
-      if (p.ok) normalized[k] = p.national;
+    try {
+      const { logoUrl: _l, logoThumbUrl: _t, ...fields } = form;
+      const res = await saveCompanyAction(fields);
+      if (!res.ok) {
+        setErrors(res.errors ?? {});
+        toast({ kind: "error", title: "Non enregistré", description: res.error });
+        return;
+      }
+      // Numéros affichés tels qu'enregistrés (format national, 8 chiffres).
+      const normalized = { ...form };
+      for (const k of ["phone", "floozNumber", "tmoneyNumber"] as const) {
+        const digits = form[k].replace(/\D/g, "");
+        if (digits.length >= 8) normalized[k] = digits.slice(-8);
+      }
+      setCompany({ ...normalized, logoUrl: company.logoUrl, logoThumbUrl: company.logoThumbUrl });
+      setForm({ ...normalized, logoUrl: company.logoUrl, logoThumbUrl: company.logoThumbUrl });
+      toast({ kind: "success", title: "Informations enregistrées" });
+    } catch {
+      toast({ kind: "error", title: "Connexion perdue", description: "Réessayez dans un instant." });
+    } finally {
+      setSaving(false);
     }
-    setCompany({ ...normalized, logoUrl: company.logoUrl });
-    setForm({ ...normalized, logoUrl: company.logoUrl });
-    setSaving(false);
-    toast({ kind: "success", title: "Informations enregistrées", description: "Sur cet appareil (brouillon local)." });
   };
 
   return (
@@ -100,7 +89,7 @@ export function CompanyForm() {
             </Field>
             <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-muted-foreground">
-                {storageError ?? "Enregistré sur cet appareil uniquement. La sauvegarde en ligne arrive en phase 3."}
+                Ces informations apparaissent sur chaque nouveau devis et chaque nouvelle facture.
               </p>
               <Button type="submit" loading={saving}>
                 Enregistrer

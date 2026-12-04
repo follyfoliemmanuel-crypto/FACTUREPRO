@@ -1,21 +1,27 @@
 /**
  * Points d'entrée Better Auth ouverts au navigateur (/api/auth/...).
  *
- * Liste BLANCHE : tout le reste répond 404. Connexion/inscription par mot de
- * passe, réinitialisation, 2FA et changement d'e-mail passent obligatoirement
- * par les actions serveur de FACTURE PRO, qui appliquent la limitation des
- * tentatives, la journalisation et les règles admin. Sinon un attaquant
- * pourrait les contourner en appelant directement /api/auth/sign-in/email.
+ * Liste BLANCHE : tout le reste répond 404. La 2FA, le changement d'e-mail,
+ * la suppression de compte et les autres fonctions ne sont pas exposés :
+ * la 2FA passe par les actions serveur de FACTURE PRO (règles admin).
+ * Les points ouverts sont protégés par la limitation de débit de Better Auth.
  */
 const OPEN: Record<string, RegExp[]> = {
   GET: [
     /^get-session$/,
     /^callback\/google$/, // retour de Google après « Continuer avec Google »
-    /^reset-password\/[A-Za-z0-9._~-]{10,512}$/, // lien reçu par e-mail → redirige vers la page de l'app
+    /^reset-password\/[A-Za-z0-9._~-]{10,512}$/, // lien reçu par e-mail → page de l'app
     /^error$/,
     /^ok$/,
   ],
-  POST: [/^sign-in\/social$/, /^sign-out$/],
+  POST: [
+    /^sign-in\/email$/,
+    /^sign-up\/email$/,
+    /^sign-in\/social$/,
+    /^sign-out$/,
+    /^request-password-reset$/,
+    /^reset-password$/,
+  ],
 };
 
 /** `pathname` est le chemin complet de la requête (ex. /api/auth/get-session). */

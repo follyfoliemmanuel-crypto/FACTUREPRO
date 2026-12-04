@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/components/ui/toast";
 import { LOGO_ACCEPTED, LogoError, analyzeUploadedLogo, validateLogoFile } from "@/lib/brand/browser";
-import { removeLogoAction, uploadLogoAction } from "@/app/(compte)/media-actions";
+import { removeLogoAction, uploadLogoAction } from "@/app/(app)/actions";
 import { proposeFromAnalysis } from "@/lib/brand/settings";
 import { useWorkspace } from "@/lib/workspace/workspace-context";
 import { cn } from "@/lib/utils";

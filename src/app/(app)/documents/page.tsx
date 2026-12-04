@@ -2,17 +2,34 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FileText, Plus } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
-import { EmptyState, PhaseNotice } from "@/components/layout/empty-state";
+import { EmptyState } from "@/components/layout/empty-state";
+import { DocumentList } from "@/components/documents/document-list";
 import { buttonVariants } from "@/components/ui/button";
+import { requireAccess } from "@/lib/auth/session";
+import { listDocuments } from "@/lib/data/documents";
+import { formatDate } from "@/lib/dates";
+import type { DocumentStatus } from "@/lib/documents/status";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Documents" };
 
-const FILTERS = ["Tous", "Devis", "Factures", "Payés", "En attente", "Acceptés", "Refusés", "Annulés"];
+const FILTERS: { label: string; type?: "devis" | "facture"; status?: DocumentStatus }[] = [
+  { label: "Tous" },
+  { label: "Devis", type: "devis" },
+  { label: "Factures", type: "facture" },
+  { label: "À encaisser", type: "facture", status: "envoye" },
+  { label: "Payées", type: "facture", status: "paye" },
+  { label: "Devis acceptés", type: "devis", status: "accepte" },
+];
 
-export default function DocumentsPage() {
+export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
+  const { user } = await requireAccess("/documents");
+  const index = Math.max(0, Math.min(FILTERS.length - 1, Number((await searchParams).f) || 0));
+  const filter = FILTERS[index];
+  const docs = await listDocuments(user.id, { type: filter.type, status: filter.status });
+
   return (
-    <div className="container max-w-6xl space-y-5 py-6 lg:py-10">
+    <div className="container max-w-5xl space-y-5 py-6 lg:py-10">
       <PageHeader
         title="Documents"
         description="Tous vos devis et factures."
@@ -22,37 +39,47 @@ export default function DocumentsPage() {
           </Link>
         }
       />
-      <PhaseNotice phase={5}>
-        L&apos;historique, les filtres et la recherche s&apos;activeront dès que les documents seront enregistrés dans
-        Supabase (phases 3 à 5). Pour l&apos;instant, un document créé peut être téléchargé en PDF et envoyé, mais il
-        n&apos;est pas conservé.
-      </PhaseNotice>
-      {/* Aperçu des futurs filtres, volontairement non cliquables (aucun bouton factice). */}
-      <div className="flex gap-2 overflow-x-auto pb-1" aria-hidden>
+      <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Filtrer les documents">
         {FILTERS.map((f, i) => (
-          <span
-            key={f}
+          <Link
+            key={f.label}
+            href={i ? `/documents?f=${i}` : "/documents"}
+            aria-current={i === index ? "page" : undefined}
             className={cn(
               "shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium",
-              i === 0 ? "border-primary/30 bg-primary/10 text-primary" : "text-muted-foreground/60",
+              i === index ? "border-primary/30 bg-primary/10 text-primary" : "hover:bg-secondary",
             )}
           >
-            {f}
-          </span>
+            {f.label}
+          </Link>
         ))}
-      </div>
-      <EmptyState
-        icon={FileText}
-        title="Aucun document enregistré"
-        description="Créez votre premier devis ou votre première facture : aperçu, PDF et envoi WhatsApp fonctionnent déjà."
-      >
-        <Link href="/documents/nouveau?type=devis" className={cn(buttonVariants())}>
-          Créer un devis
-        </Link>
-        <Link href="/documents/nouveau?type=facture" className={cn(buttonVariants({ variant: "outline" }))}>
-          Créer une facture
-        </Link>
-      </EmptyState>
+      </nav>
+      {docs.length === 0 ? (
+        <EmptyState
+          icon={FileText}
+          title={index ? "Aucun document dans cette catégorie" : "Aucun document pour le moment"}
+          description="Créez un devis ou une facture : il sera numéroté et conservé ici."
+        >
+          <Link href="/documents/nouveau?type=devis" className={cn(buttonVariants())}>
+            Créer un devis
+          </Link>
+          <Link href="/documents/nouveau?type=facture" className={cn(buttonVariants({ variant: "outline" }))}>
+            Créer une facture
+          </Link>
+        </EmptyState>
+      ) : (
+        <DocumentList
+          docs={docs.map((d) => ({
+            id: d.id,
+            type: d.type,
+            numero: d.numero,
+            status: d.status,
+            clientName: d.client.name,
+            date: formatDate(d.issueDate),
+            total: d.total,
+          }))}
+        />
+      )}
     </div>
   );
 }

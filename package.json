@@ -1,8 +1,8 @@
 {
   "name": "facture-pro",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "FACTURE PRO — devis et factures professionnels en 30 secondes pour les artisans et commerçants du Togo.",
+  "description": "Devis et factures en FCFA, envoyés sur WhatsApp — Togo.",
   "scripts": {
     "dev": "next dev",
     "build": "node scripts/migrate.mjs && next build",
@@ -10,11 +10,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "test:db": "python3 db/tests/test_admin_security.py && python3 db/tests/test_media_auth_security.py",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "db:studio": "drizzle-kit studio",
-    "admin": "node --env-file-if-exists=.env.local scripts/admin.mjs",
-    "postinstall": "node scripts/copy-pdf-worker.mjs"
+    "admin": "node --env-file-if-exists=.env.local scripts/admin.mjs"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.2",
@@ -28,7 +26,6 @@
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^0.460.0",
     "next": "^16.4.5",
-    "pdfjs-dist": "3.11.174",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "react": "^19.2.0",

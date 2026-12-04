@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { pool } from "@/db";
 import { auth } from "./auth";
-import { authErrorInfo } from "@/lib/security/request-info";
+import { authErrorInfo } from "./errors";
 
 export type TotpResult =
   | { ok: true; sessionId: string | null; userId: string }

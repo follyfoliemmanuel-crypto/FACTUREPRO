@@ -25,15 +25,3 @@ export function EmptyState({
     </div>
   );
 }
-
-/** Bandeau indiquant honnêtement qu'une fonctionnalité dépend d'une phase future. */
-export function PhaseNotice({ phase, children }: { phase: number; children: React.ReactNode }) {
-  return (
-    <div className="flex items-start gap-3 rounded-xl border border-warning/40 bg-warning/10 p-3.5 text-sm">
-      <span className="mt-0.5 shrink-0 rounded-md bg-warning/25 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[hsl(30_70%_24%)]">
-        Phase {phase}
-      </span>
-      <p className="text-foreground/80">{children}</p>
-    </div>
-  );
-}

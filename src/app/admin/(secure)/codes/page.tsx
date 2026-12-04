@@ -1,93 +1,37 @@
-import Link from "next/link";
-import { Ban } from "lucide-react";
-import { AdminTitle, FilterTabs, Pagination, Panel, ResponsiveTable } from "@/components/admin/ui";
+import type { Metadata } from "next";
+import { AdminTitle, Panel, ResponsiveTable } from "@/components/admin/ui";
+import { CodeGenerator, RevokeCodeButton } from "@/components/admin/admin-actions";
 import { StatusBadge } from "@/components/admin/status-badge";
-import { ConfirmAction } from "@/components/admin/confirm-action";
-import { CodeGenerator } from "@/components/admin/code-generator";
-import { requireAdmin } from "@/lib/auth/guards";
-import { dbRows } from "@/lib/db/server";
-import { formatDateTime, pageFromParam, PAGE_SIZE } from "@/lib/admin/format";
-import { n, type CodeRow } from "@/lib/admin/types";
-import { revokeCodeAction } from "../actions";
+import { requireAdmin } from "@/lib/auth/session";
+import { listCodes } from "@/lib/data/admin";
+import { formatDate } from "@/lib/dates";
 
-export const metadata = { title: "Codes d'activation" };
-export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Codes d'activation" };
 
-const FILTERS = [
-  { value: "available", label: "Disponibles" },
-  { value: "used", label: "Utilisés" },
-  { value: "expired", label: "Expirés" },
-  { value: "revoked", label: "Révoqués" },
-  { value: "all", label: "Tous" },
-];
-
-export default async function CodesPage(props: { searchParams: Promise<{ etat?: string; page?: string }> }) {
-  const { ctx } = await requireAdmin();
-  const searchParams = await props.searchParams;
-  const etat = FILTERS.some((f) => f.value === searchParams.etat) ? searchParams.etat! : "available";
-  const page = pageFromParam(searchParams.page);
-  const rows = await dbRows<CodeRow>(ctx, "app.admin_list_codes", [etat, PAGE_SIZE, (page - 1) * PAGE_SIZE]);
-  const total = n(rows[0]?.total_count);
-
+export default async function CodesPage() {
+  await requireAdmin();
+  const rows = await listCodes();
   return (
     <>
-      <AdminTitle
-        title="Codes d'activation"
-        description="Codes à usage unique, stockés uniquement sous forme d'empreinte (SHA-256). 5 essais erronés max. par utilisateur en 15 min."
-      />
+      <AdminTitle title="Codes d'activation" description="Chaque code active 1 mois (2 000 FCFA), une seule fois." />
       <Panel title="Générer des codes" className="mb-6">
-        <CodeGenerator />
+        <div className="p-4">
+          <CodeGenerator />
+        </div>
       </Panel>
-      <FilterTabs base="/admin/codes" param="etat" current={etat} options={FILTERS} />
       <ResponsiveTable
         rows={rows}
         rowKey={(r) => r.id}
-        empty="Aucun code dans cette catégorie."
+        empty="Aucun code généré."
         columns={[
-          {
-            header: "Code",
-            primary: true,
-            cell: (r) => (
-              <span className="flex items-center gap-2">
-                <span className="font-mono font-semibold">FP-••••-••••-••••-{r.code_hint}</span>
-                <StatusBadge state={r.state} />
-              </span>
-            ),
-          },
-          { header: "Durée", cell: (r) => `${r.duration_days} jours` },
-          { header: "Créé le", cell: (r) => <span title={r.created_by_email ?? ""}>{formatDateTime(r.created_at)}</span> },
-          { header: "Valable jusqu'au", cell: (r) => formatDateTime(r.expires_at) },
-          { header: "Note", cell: (r) => <span className="text-muted-foreground">{r.note ?? "—"}</span> },
-          {
-            header: "Utilisé par",
-            cell: (r) =>
-              r.used_by ? (
-                <Link href={`/admin/utilisateurs/${r.used_by}`} className="text-primary hover:underline">
-                  {r.used_by_email} · {formatDateTime(r.used_at, true)}
-                </Link>
-              ) : (
-                "—"
-              ),
-          },
-          {
-            header: "Action",
-            className: "text-right",
-            cell: (r) =>
-              r.state === "available" ? (
-                <ConfirmAction
-                  trigger={<><Ban /> Révoquer</>}
-                  title="Révoquer ce code ?"
-                  description={`Le code se terminant par ${r.code_hint} ne pourra plus être utilisé.`}
-                  confirmLabel="Révoquer"
-                  destructive
-                  run={revokeCodeAction.bind(null, r.id)}
-                  successMessage="Code révoqué"
-                />
-              ) : null,
-          },
+          { header: "Code", primary: true, cell: (r) => <span className="font-mono">FP-…-{r.hint}</span> },
+          { header: "Note", cell: (r) => r.note || "—" },
+          { header: "Créé le", cell: (r) => formatDate(r.createdAt) },
+          { header: "Statut", cell: (r) => <StatusBadge state={r.status === "active" ? "available" : r.status} /> },
+          { header: "Utilisé par", cell: (r) => (r.usedByEmail ? `${r.usedByEmail} · ${formatDate(r.usedAt)}` : "—") },
+          { header: "", cell: (r) => (r.status === "active" ? <RevokeCodeButton id={r.id} hint={r.hint} /> : null) },
         ]}
       />
-      <Pagination base="/admin/codes" page={page} total={total} pageSize={PAGE_SIZE} params={{ etat }} />
     </>
   );
 }

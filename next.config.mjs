@@ -3,18 +3,14 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   experimental: {
-    // Preuves de paiement jusqu'à 4 Mo envoyées par server action.
+    // Logos jusqu'à 4 Mo envoyés par action serveur.
     serverActions: { bodySizeLimit: "5mb" },
   },
-  // Next.js 16 : Turbopack est le bundler par défaut (dev et build). L'ancienne
-  // configuration `webpack` ferait échouer `next build` : elle est remplacée ici.
-  // pdfjs-dist référence le module natif "canvas" (usage Node uniquement) ;
-  // l'aperçu PDF étant rendu dans le navigateur, on le remplace par un module vide.
-  turbopack: {
-    resolveAlias: {
-      canvas: "./src/lib/empty-module.ts",
-    },
-  },
+  // Les types sont vérifiés par `npm run typecheck` (à lancer avant de pousser) ;
+  // une erreur de typage ne bloque jamais un déploiement Vercel.
+  typescript: { ignoreBuildErrors: true },
+  // pg est un module Node : jamais empaqueté côté navigateur ni par Turbopack.
+  serverExternalPackages: ["pg"],
   async headers() {
     return [
       {

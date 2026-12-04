@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { CodeForm } from "@/components/admin/mfa-forms";
-import { requireAdminRole } from "@/lib/auth/guards";
+import { requireAdminRole } from "@/lib/auth/session";
 import { adminMfaStep } from "@/lib/auth/mfa-rules";
 
 export default async function MfaVerifyPage({ searchParams }: { searchParams: Promise<{ active?: string }> }) {

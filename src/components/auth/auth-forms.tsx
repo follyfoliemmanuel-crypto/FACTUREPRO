@@ -1,20 +1,37 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth/client";
-import { signInWithPassword, signUpWithPassword, type AuthFormState } from "@/app/(auth)/actions";
+import { authErrorMessage } from "@/lib/auth/errors";
 
-function Submit({ children }: { children: React.ReactNode }) {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" size="lg" className="w-full" loading={pending}>
-      {children}
-    </Button>
-  );
+/** N'autorise que des redirections internes. */
+export function safeNext(raw: string | null | undefined, fallback: string): string {
+  const v = raw ?? "";
+  return v.startsWith("/") && !v.startsWith("//") && !v.startsWith("/\\") ? v : fallback;
+}
+
+/** Envoi d'un formulaire : lit les champs, bloque le double clic, gère l'erreur. */
+function useSubmit(handler: (fd: FormData) => Promise<string | null>) {
+  const [pending, setPending] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      const err = await handler(new FormData(e.currentTarget));
+      if (err) setError(err);
+    } catch {
+      setError("Connexion au serveur impossible. Vérifiez votre réseau et réessayez.");
+    } finally {
+      setPending(false);
+    }
+  };
+  return { pending, error, onSubmit };
 }
 
 export function GoogleButton({ next }: { next: string }) {
@@ -60,7 +77,20 @@ function Divider() {
 }
 
 export function SignInForm({ next, google }: { next: string; google: boolean }) {
-  const [state, action] = React.useActionState<AuthFormState, FormData>(signInWithPassword, {});
+  const { pending, error, onSubmit } = useSubmit(async (fd) => {
+    const email = String(fd.get("email") ?? "").trim().toLowerCase();
+    const password = String(fd.get("password") ?? "");
+    if (!email || !password) return "Saisissez votre e-mail et votre mot de passe.";
+    const { data, error: err } = await authClient.signIn.email({ email, password });
+    if (err) return authErrorMessage(err, "signin");
+    // Compte protégé par la 2FA (administrateurs) : code Google Authenticator demandé.
+    if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) {
+      window.location.assign(`/connexion/verification?next=${encodeURIComponent(safeNext(next, "/admin"))}`);
+      return null;
+    }
+    window.location.assign(next);
+    return null;
+  });
   return (
     <div className="space-y-5">
       {google && (
@@ -69,8 +99,7 @@ export function SignInForm({ next, google }: { next: string; google: boolean }) 
           <Divider />
         </>
       )}
-      <form action={action} className="space-y-4">
-        <input type="hidden" name="next" value={next} />
+      <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <Field label="Adresse e-mail" htmlFor="email">
           <Input id="email" name="email" type="email" autoComplete="email" required />
         </Field>
@@ -80,8 +109,10 @@ export function SignInForm({ next, google }: { next: string; google: boolean }) 
         <Link href="/mot-de-passe-oublie" className="-mt-2 block text-right text-sm text-primary hover:underline">
           Mot de passe oublié ?
         </Link>
-        {state.error && <p role="alert" className="text-sm font-medium text-destructive">{state.error}</p>}
-        <Submit>Se connecter</Submit>
+        {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
+        <Button type="submit" size="lg" className="w-full" loading={pending}>
+          Se connecter
+        </Button>
       </form>
       <p className="text-center text-sm text-muted-foreground">
         Pas encore de compte ?{" "}
@@ -94,7 +125,19 @@ export function SignInForm({ next, google }: { next: string; google: boolean }) 
 }
 
 export function SignUpForm({ google }: { google: boolean }) {
-  const [state, action] = React.useActionState<AuthFormState, FormData>(signUpWithPassword, {});
+  const { pending, error, onSubmit } = useSubmit(async (fd) => {
+    const name = String(fd.get("name") ?? "").trim().slice(0, 120);
+    const email = String(fd.get("email") ?? "").trim().toLowerCase();
+    const password = String(fd.get("password") ?? "");
+    if (!name) return "Indiquez votre nom ou celui de votre activité.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Adresse e-mail invalide.";
+    if (password.length < 10) return "Le mot de passe doit contenir au moins 10 caractères.";
+    if (password.length > 128) return "Mot de passe trop long (128 caractères maximum).";
+    const { error: err } = await authClient.signUp.email({ name, email, password });
+    if (err) return authErrorMessage(err, "signup");
+    window.location.assign("/abonnement");
+    return null;
+  });
   return (
     <div className="space-y-5">
       {google && (
@@ -103,7 +146,7 @@ export function SignUpForm({ google }: { google: boolean }) {
           <Divider />
         </>
       )}
-      <form action={action} className="space-y-4">
+      <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <Field label="Votre nom ou celui de votre activité" htmlFor="name">
           <Input id="name" name="name" autoComplete="name" maxLength={120} required />
         </Field>
@@ -113,8 +156,10 @@ export function SignUpForm({ google }: { google: boolean }) {
         <Field label="Mot de passe" htmlFor="password" hint="10 caractères minimum.">
           <Input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required />
         </Field>
-        {state.error && <p role="alert" className="text-sm font-medium text-destructive">{state.error}</p>}
-        <Submit>Créer mon compte</Submit>
+        {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
+        <Button type="submit" size="lg" className="w-full" loading={pending}>
+          Créer mon compte
+        </Button>
       </form>
       <p className="text-center text-sm text-muted-foreground">
         Déjà inscrit ?{" "}
@@ -123,5 +168,71 @@ export function SignUpForm({ google }: { google: boolean }) {
         </Link>
       </p>
     </div>
+  );
+}
+
+export function ForgotPasswordForm() {
+  const [sent, setSent] = React.useState(false);
+  const { pending, error, onSubmit } = useSubmit(async (fd) => {
+    const email = String(fd.get("email") ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Adresse e-mail invalide.";
+    const { error: err } = await authClient.requestPasswordReset({ email, redirectTo: "/reinitialiser-mot-de-passe" });
+    if (err?.status === 429) return authErrorMessage(err, "reset");
+    // Même réponse que le compte existe ou non.
+    setSent(true);
+    return null;
+  });
+  if (sent) {
+    return (
+      <div className="space-y-4">
+        <p role="status" className="rounded-lg bg-success/10 p-3 text-sm">
+          Si un compte existe pour cette adresse, un lien de réinitialisation vient d&apos;être envoyé.
+        </p>
+        <p className="text-sm text-muted-foreground">Le lien est valable 15 minutes. Pensez à vérifier vos courriers indésirables.</p>
+        <Link href="/connexion" className="block text-center text-sm font-semibold text-primary hover:underline">
+          Retour à la connexion
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      <Field label="Adresse e-mail du compte" htmlFor="email">
+        <Input id="email" name="email" type="email" autoComplete="email" required />
+      </Field>
+      {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
+      <Button type="submit" size="lg" className="w-full" loading={pending}>
+        Recevoir un lien
+      </Button>
+      <Link href="/connexion" className="block text-center text-sm text-muted-foreground hover:text-foreground">
+        Retour à la connexion
+      </Link>
+    </form>
+  );
+}
+
+export function ResetPasswordForm({ token }: { token: string }) {
+  const { pending, error, onSubmit } = useSubmit(async (fd) => {
+    const password = String(fd.get("password") ?? "");
+    if (password.length < 10 || password.length > 128) return "Le mot de passe doit contenir entre 10 et 128 caractères.";
+    if (password !== String(fd.get("confirm") ?? "")) return "Les deux mots de passe ne correspondent pas.";
+    const { error: err } = await authClient.resetPassword({ newPassword: password, token });
+    if (err) return authErrorMessage(err, "reset");
+    window.location.assign("/connexion?reinitialise=1");
+    return null;
+  });
+  return (
+    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      <Field label="Nouveau mot de passe" htmlFor="password" hint="10 caractères minimum.">
+        <Input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required />
+      </Field>
+      <Field label="Confirmer le mot de passe" htmlFor="confirm">
+        <Input id="confirm" name="confirm" type="password" autoComplete="new-password" minLength={10} required />
+      </Field>
+      {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
+      <Button type="submit" size="lg" className="w-full" loading={pending}>
+        Enregistrer le mot de passe
+      </Button>
+    </form>
   );
 }

@@ -19,7 +19,7 @@ export interface DocumentClient {
 
 export interface DocumentDraft {
   type: DocumentType;
-  /** Numéro attribué par le serveur à l'enregistrement (phase 4). null = brouillon. */
+  /** Numéro attribué par le serveur à l'enregistrement. null = pas encore enregistré. */
   numero: string | null;
   date: string; // YYYY-MM-DD
   client: DocumentClient;

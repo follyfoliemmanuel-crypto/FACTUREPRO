@@ -3,14 +3,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
-  BarChart3,
-  CreditCard,
   KeyRound,
   LayoutDashboard,
   LogOut,
   Receipt,
   ScrollText,
-  ShieldAlert,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -22,10 +19,7 @@ const NAV = [
   { href: "/admin", label: "Tableau de bord", short: "Accueil", icon: LayoutDashboard, exact: true },
   { href: "/admin/paiements", label: "Paiements", short: "Paiements", icon: Receipt },
   { href: "/admin/utilisateurs", label: "Utilisateurs", short: "Comptes", icon: Users },
-  { href: "/admin/abonnements", label: "Abonnements", short: "Abonnés", icon: CreditCard },
   { href: "/admin/codes", label: "Codes d'activation", short: "Codes", icon: KeyRound },
-  { href: "/admin/statistiques", label: "Statistiques", short: "Stats", icon: BarChart3 },
-  { href: "/admin/connexions", label: "Sécurité et connexions", short: "Sécurité", icon: ShieldAlert },
   { href: "/admin/journal", label: "Journal", short: "Journal", icon: ScrollText },
 ];
 

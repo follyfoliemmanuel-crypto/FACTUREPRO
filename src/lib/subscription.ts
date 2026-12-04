@@ -1,6 +1,6 @@
 /**
  * Modèle commercial unique de FACTURE PRO. Aucune autre formule n'existe.
- * (La logique d'activation par code arrive en phase 6.)
+ * Activation : paiement Flooz/TMoney validé par un admin, ou code d'activation.
  */
 export const SUBSCRIPTION_PRICE_FCFA = 2000;
 export const SUBSCRIPTION_DURATION_DAYS = 30;

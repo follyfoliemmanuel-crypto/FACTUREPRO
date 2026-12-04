@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, Download, Eye, EyeOff, Loader2, MessageCircle, Share2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, Download, Eye, EyeOff, Loader2, MessageCircle, Save, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Segmented } from "@/components/ui/field";
@@ -22,21 +23,63 @@ import { canShareFiles, downloadBlob, pdfFileName, shareFile } from "@/lib/share
 import { buildWhatsAppMessage } from "@/lib/whatsapp";
 import { useWorkspace } from "@/lib/workspace/workspace-context";
 import { uid } from "@/lib/utils";
+import { saveDocumentAction } from "@/app/(app)/actions";
 
 const noopSubscribe = () => () => {};
 
 const newLine = (): LineInput => ({ id: uid(), description: "", qty: "1", price: "" });
 
-export function DocumentEditor({ initialType }: { initialType: DocumentType }) {
+export interface ExistingDocument {
+  id: string;
+  numero: string;
+  type: DocumentType;
+  date: string;
+  clientId: string | null;
+  client: { name: string; phone: string; neighborhood: string };
+  items: LineItem[];
+  discount: number;
+  notes: string;
+}
+
+export interface ClientOption {
+  id: string;
+  name: string;
+  phone: string;
+  neighborhood: string;
+}
+
+const toLineInput = (it: LineItem): LineInput => ({
+  id: it.id || uid(),
+  description: it.description,
+  qty: String(it.quantity).replace(".", ","),
+  price: String(it.unitPrice),
+});
+
+export function DocumentEditor({
+  initialType,
+  existing,
+  clients = [],
+}: {
+  initialType: DocumentType;
+  existing?: ExistingDocument;
+  clients?: ClientOption[];
+}) {
   const { company, brand, hydrated } = useWorkspace();
   const toast = useToast();
+  const router = useRouter();
 
-  const [type, setType] = React.useState<DocumentType>(initialType);
-  const [date, setDate] = React.useState(todayIso());
-  const [client, setClient] = React.useState({ name: "", phone: "", neighborhood: "" });
-  const [lines, setLines] = React.useState<LineInput[]>(() => [newLine()]);
-  const [discountInput, setDiscountInput] = React.useState("");
-  const [notes, setNotes] = React.useState("");
+  const [docId, setDocId] = React.useState<string | null>(existing?.id ?? null);
+  const [numero, setNumero] = React.useState<string | null>(existing?.numero ?? null);
+  const [type, setType] = React.useState<DocumentType>(existing?.type ?? initialType);
+  const [date, setDate] = React.useState(existing?.date ?? todayIso());
+  const [clientId, setClientId] = React.useState<string | null>(existing?.clientId ?? null);
+  const [client, setClient] = React.useState(existing?.client ?? { name: "", phone: "", neighborhood: "" });
+  const [lines, setLines] = React.useState<LineInput[]>(() =>
+    existing?.items.length ? existing.items.map(toLineInput) : [newLine()],
+  );
+  const [discountInput, setDiscountInput] = React.useState(existing?.discount ? String(existing.discount) : "");
+  const [notes, setNotes] = React.useState(existing?.notes ?? "");
+  const [saving, setSaving] = React.useState(false);
   const [showErrors, setShowErrors] = React.useState(false);
   const [previewOpen, setPreviewOpen] = React.useState(false); // mobile
   const [waOpen, setWaOpen] = React.useState(false);
@@ -63,8 +106,8 @@ export function DocumentEditor({ initialType }: { initialType: DocumentType }) {
   const discount = parseAmountInput(discountInput);
 
   const draft: DocumentDraft = React.useMemo(
-    () => ({ type, numero: null, date, client, items, discount: Number.isNaN(discount) ? -1 : discount, notes }),
-    [type, date, client, items, discount, notes],
+    () => ({ type, numero, date, client, items, discount: Number.isNaN(discount) ? -1 : discount, notes }),
+    [type, numero, date, client, items, discount, notes],
   );
   const totals = React.useMemo(() => computeTotals(items, Number.isNaN(discount) ? 0 : discount), [items, discount]);
   const lineTotals = React.useMemo(() => new Map(totals.lines.map((l) => [l.id, l.total])), [totals]);
@@ -116,11 +159,11 @@ export function DocumentEditor({ initialType }: { initialType: DocumentType }) {
     companyName: company.name,
     clientName: client.name,
     type,
-    numero: null,
+    numero,
     total: totals.total,
   });
 
-  const fileName = pdfFileName(type, null, client.name);
+  const fileName = pdfFileName(type, numero, client.name);
   const ensureValid = () => {
     setShowErrors(true);
     if (!isValid) {
@@ -159,6 +202,46 @@ export function DocumentEditor({ initialType }: { initialType: DocumentType }) {
     }
   };
 
+  /** Enregistrement : le serveur revalide, recalcule et attribue le numéro. */
+  const save = async () => {
+    if (!ensureValid() || saving) return false;
+    setSaving(true);
+    try {
+      const res = await saveDocumentAction({
+        id: docId ?? undefined,
+        type,
+        date,
+        clientId,
+        client,
+        items: meaningfulItems(items),
+        discount: Number.isNaN(discount) ? 0 : discount,
+        notes,
+      });
+      if (!res.ok) {
+        toast({ kind: "error", title: "Non enregistré", description: res.error });
+        return false;
+      }
+      setNumero(res.numero);
+      if (!docId) {
+        setDocId(res.id);
+        router.replace(`/documents/${res.id}`, { scroll: false });
+      }
+      toast({ kind: "success", title: `${DOCUMENT_LABEL[type]} ${res.numero} enregistré${type === "facture" ? "e" : ""}` });
+      return true;
+    } catch {
+      toast({ kind: "error", title: "Connexion perdue", description: "Le document n'a pas été enregistré. Réessayez." });
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pickClient = (id: string) => {
+    const c = clients.find((x) => x.id === id);
+    setClientId(c?.id ?? null);
+    if (c) setClient({ name: c.name, phone: c.phone, neighborhood: c.neighborhood });
+  };
+
   const openWhatsApp = () => {
     if (!ensureValid()) return;
     setWaOpen(true);
@@ -173,6 +256,9 @@ export function DocumentEditor({ initialType }: { initialType: DocumentType }) {
 
   const actions = (
     <div className="flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row">
+      <Button className="flex-1" onClick={save} loading={saving}>
+        <Save /> {docId ? "Enregistrer" : "Enregistrer et numéroter"}
+      </Button>
       <Button className="flex-1" variant="whatsapp" onClick={openWhatsApp}>
         <MessageCircle /> Envoyer sur WhatsApp
       </Button>
@@ -209,8 +295,9 @@ export function DocumentEditor({ initialType }: { initialType: DocumentType }) {
         <form className="space-y-5" onSubmit={(e) => e.preventDefault()} noValidate>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h1 className="font-display text-2xl font-extrabold tracking-tight">
-              {type === "devis" ? "Nouveau devis" : "Nouvelle facture"}
+              {numero ? `${DOCUMENT_LABEL[type]} ${numero}` : type === "devis" ? "Nouveau devis" : "Nouvelle facture"}
             </h1>
+            {!docId && (
             <Segmented
               ariaLabel="Type de document"
               value={type}
@@ -220,6 +307,7 @@ export function DocumentEditor({ initialType }: { initialType: DocumentType }) {
                 { value: "facture", label: "Facture" },
               ]}
             />
+            )}
           </div>
 
           {profileIncomplete && (
@@ -239,6 +327,24 @@ export function DocumentEditor({ initialType }: { initialType: DocumentType }) {
               <CardTitle>Client</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
+              {clients.length > 0 && (
+                <Field label="Client enregistré" htmlFor="client-pick" optional className="sm:col-span-2">
+                  <select
+                    id="client-pick"
+                    value={clientId ?? ""}
+                    onChange={(e) => pickClient(e.target.value)}
+                    className="flex h-11 w-full rounded-lg border border-input bg-card px-3 text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <option value="">— Saisir un nouveau client —</option>
+                    {clients.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                        {c.phone ? ` · ${c.phone}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
               <Field label="Nom du client" htmlFor="client-name" error={visibleErrors["client.name"]} className="sm:col-span-2">
                 <Input
                   id="client-name"
@@ -276,7 +382,7 @@ export function DocumentEditor({ initialType }: { initialType: DocumentType }) {
               <div className="flex flex-col gap-1.5">
                 <span className="text-[13px] font-semibold text-foreground/80">Numéro</span>
                 <p className="flex h-11 items-center rounded-lg border border-dashed px-3 text-sm text-muted-foreground">
-                  Attribué à l&apos;enregistrement ({type === "devis" ? "DEV" : "FAC"}-…)
+                  {numero ?? <>Attribué à l&apos;enregistrement ({type === "devis" ? "DEV" : "FAC"}-…)</>}
                 </p>
               </div>
             </CardContent>
@@ -356,6 +462,9 @@ export function DocumentEditor({ initialType }: { initialType: DocumentType }) {
             <p className="text-[11px] font-medium text-muted-foreground">Total</p>
             <p className="tabular truncate font-display text-lg font-extrabold leading-tight">{formatFCFA(totals.total)}</p>
           </div>
+          <Button size="sm" onClick={save} loading={saving} aria-label={docId ? "Enregistrer" : "Enregistrer et numéroter"}>
+            <Save />
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)} aria-expanded={previewOpen}>
             <Eye /> Aperçu
           </Button>

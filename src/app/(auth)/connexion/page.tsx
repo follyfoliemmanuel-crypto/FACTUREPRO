@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { SignInForm } from "@/components/auth/auth-forms";
+import { SignInForm, safeNext } from "@/components/auth/auth-forms";
 import { googleEnabled } from "@/lib/auth/auth";
 
 export const metadata: Metadata = { title: "Connexion" };
+export const dynamic = "force-dynamic";
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; reinitialise?: string }> }) {
   const params = await searchParams;
-  const raw = params.next ?? "";
-  const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/tableau-de-bord";
   return (
     <>
       <h1 className="mb-1 font-display text-2xl font-extrabold">Connexion</h1>
@@ -17,7 +16,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           Mot de passe modifié. Connectez-vous avec votre nouveau mot de passe.
         </p>
       )}
-      <SignInForm next={next} google={googleEnabled()} />
+      <SignInForm next={safeNext(params.next, "/tableau-de-bord")} google={googleEnabled()} />
     </>
   );
 }

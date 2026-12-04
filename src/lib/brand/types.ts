@@ -94,7 +94,7 @@ export interface DocumentTheme {
   sectionGap: number;
 }
 
-/** Préférences de marque enregistrées (phase 3 : colonne profiles.brand_settings). */
+/** Préférences de marque enregistrées (colonne fp.profiles.brand). */
 export interface BrandSettings {
   version: 1;
   analysis: ColorAnalysis | null;

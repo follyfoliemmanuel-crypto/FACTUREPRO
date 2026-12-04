@@ -7,17 +7,50 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-type PdfJs = typeof import("pdfjs-dist");
+/** Sous-ensemble de l'API pdf.js utilisée ici. */
+interface PdfJs {
+  GlobalWorkerOptions: { workerSrc: string };
+  getDocument(src: { data: Uint8Array; isEvalSupported?: boolean }): {
+    promise: Promise<{
+      numPages: number;
+      getPage(n: number): Promise<{
+        getViewport(o: { scale: number }): { width: number; height: number };
+        render(o: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }): {
+          promise: Promise<void>;
+          cancel(): void;
+        };
+      }>;
+      destroy(): Promise<void>;
+    }>;
+  };
+}
+
 let pdfjsPromise: Promise<PdfJs> | null = null;
 
+/**
+ * pdf.js 3.11.174 (build « legacy », compatible anciens Android) est servi tel
+ * quel depuis public/pdfjs/ : il n'est PAS empaqueté par Next.js, donc aucune
+ * dépendance npm ni configuration Turbopack à maintenir.
+ */
 function loadPdfJs(): Promise<PdfJs> {
   if (!pdfjsPromise) {
-    pdfjsPromise = import("pdfjs-dist").then((mod) => {
-      const pdfjs = ((mod as unknown as { default?: PdfJs }).default ?? mod) as PdfJs;
-      // Worker copié dans public/ par scripts/copy-pdf-worker.mjs (postinstall) :
-      // fonctionne avec Turbopack (Next 16) sans configuration de bundler.
-      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
-      return pdfjs;
+    pdfjsPromise = new Promise<PdfJs>((resolve, reject) => {
+      const w = window as unknown as { pdfjsLib?: PdfJs };
+      const done = () => {
+        if (!w.pdfjsLib) return reject(new Error("pdf.js indisponible"));
+        w.pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.js";
+        resolve(w.pdfjsLib);
+      };
+      if (w.pdfjsLib) return done();
+      const s = document.createElement("script");
+      s.src = "/pdfjs/pdf.min.js";
+      s.async = true;
+      s.onload = done;
+      s.onerror = () => {
+        pdfjsPromise = null; // nouvel essai au prochain aperçu
+        reject(new Error("Chargement de pdf.js impossible"));
+      };
+      document.head.appendChild(s);
     });
   }
   return pdfjsPromise;

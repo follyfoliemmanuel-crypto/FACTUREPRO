@@ -6,6 +6,8 @@ const MAP: Record<string, { label: string; variant: "default" | "neutral" | "suc
   pending: { label: "En attente", variant: "neutral" },
   disabled: { label: "Désactivé", variant: "destructive" },
   validated: { label: "Validé", variant: "success" },
+  approved: { label: "Validé", variant: "success" },
+  none: { label: "Sans abonnement", variant: "outline" },
   rejected: { label: "Refusé", variant: "destructive" },
   available: { label: "Disponible", variant: "default" },
   used: { label: "Utilisé", variant: "neutral" },

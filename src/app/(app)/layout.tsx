@@ -1,18 +1,16 @@
 import { AppShell } from "@/components/layout/app-shell";
 import { WorkspaceProvider } from "@/lib/workspace/workspace-context";
-import { currentLogo } from "@/lib/media/current-logo";
-import { requireAccess } from "@/lib/auth/guards";
+import { requireAccess } from "@/lib/auth/session";
+import { brandOf, companyOf } from "@/lib/data/profile";
 
-/**
- * Espace client : connexion + abonnement actif exigés (vérifiés en base).
- * L'administrateur y accède sans abonnement (exemption liée au rôle en base).
- */
+export const dynamic = "force-dynamic";
+
+/** Espace de travail : connexion + abonnement en cours (administrateurs exemptés), vérifiés en base. */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, access } = await requireAccess();
-  const logo = await currentLogo(user.id);
+  const { user, profile } = await requireAccess();
   return (
-    <WorkspaceProvider serverLogo={logo}>
-      <AppShell account={{ email: user.email, isAdmin: access.role === "admin" }}>{children}</AppShell>
+    <WorkspaceProvider initialCompany={companyOf(profile)} initialBrand={brandOf(profile)}>
+      <AppShell account={{ email: user.email, isAdmin: profile.role === "admin" }}>{children}</AppShell>
     </WorkspaceProvider>
   );
 }

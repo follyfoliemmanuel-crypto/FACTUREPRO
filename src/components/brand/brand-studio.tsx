@@ -18,7 +18,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/components/ui/toast";
-import { PhaseNotice } from "@/components/layout/empty-state";
 import { LogoUploader } from "./logo-uploader";
 import { ThemePreview } from "./theme-preview";
 import {
@@ -69,7 +68,7 @@ const MANUAL_FIELDS: { key: keyof ManualColors; label: string }[] = [
 ];
 
 export function BrandStudio() {
-  const { company, brand, setBrand, pendingProposal, setPendingProposal, hydrated } = useWorkspace();
+  const { company, brand, setBrand, pendingProposal, setPendingProposal, storageError } = useWorkspace();
   const toast = useToast();
   const [target, setTarget] = React.useState<Target>(brand.sameStyleForBoth ? "both" : "devis");
   const [previewType, setPreviewType] = React.useState<DocumentType>("devis");
@@ -113,15 +112,11 @@ export function BrandStudio() {
     setPendingProposal(proposeFromAnalysis(analysis, next));
   };
 
-  if (!hydrated) {
-    return <div className="h-64 animate-pulse rounded-2xl bg-card" aria-label="Chargement" />;
-  }
-
   return (
     <div className="space-y-6">
-      <PhaseNotice phase={3}>
-        Vos choix sont conservés sur cet appareil. Ils seront enregistrés dans votre compte (Supabase) en phase 3.
-      </PhaseNotice>
+      <p className={storageError ? "text-sm font-medium text-destructive" : "text-sm text-muted-foreground"} role={storageError ? "alert" : undefined}>
+        {storageError ?? "Vos choix sont enregistrés automatiquement dans votre compte."}
+      </p>
 
       {pendingProposal && (
         <div className="flex items-start gap-3 rounded-xl border border-accent bg-accent/15 p-4 text-sm animate-fade-up">

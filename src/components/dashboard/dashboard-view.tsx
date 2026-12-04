@@ -2,21 +2,20 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Circle, FilePlus2, FileText, Palette, Receipt, Store } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
-import { PhaseNotice } from "@/components/layout/empty-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useWorkspace } from "@/lib/workspace/workspace-context";
 import { cn } from "@/lib/utils";
+import { formatFCFA } from "@/lib/format";
 
-const STATS = [
-  "Ventes du mois",
-  "Reste à encaisser",
-  "Devis",
-  "Factures",
-  "Documents payés",
-];
+export interface DashboardStats {
+  devis: number;
+  factures: number;
+  paid: number;
+  unpaid: number;
+}
 
-export function DashboardView() {
-  const { company, brand, hydrated } = useWorkspace();
+export function DashboardView({ stats }: { stats: DashboardStats }) {
+  const { company, brand } = useWorkspace();
   const steps = [
     { done: !!company.name.trim(), label: "Nom de l'entreprise", href: "/entreprise" },
     { done: !!company.phone.trim(), label: "Numéro de téléphone", href: "/entreprise" },
@@ -38,7 +37,7 @@ export function DashboardView() {
         <QuickAction href="/entreprise/design" icon={Palette} title="Mes couleurs" text="Design des documents" />
       </div>
 
-      {hydrated && doneCount < steps.length && (
+      {doneCount < steps.length && (
         <Card className="animate-fade-up">
           <CardHeader>
             <CardTitle>Préparez vos documents</CardTitle>
@@ -68,17 +67,16 @@ export function DashboardView() {
         <h2 id="stats-title" className="font-display text-lg font-bold">
           Activité
         </h2>
-        <PhaseNotice phase={5}>
-          Les statistiques seront calculées à partir de vos documents enregistrés dans la base de données (phases 3 à
-          5). Aucun chiffre n&apos;est affiché tant qu&apos;il ne provient pas de vraies données.
-        </PhaseNotice>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          {STATS.map((label) => (
-            <div key={label} className="rounded-xl border bg-card p-4">
-              <p className="text-xs font-medium text-muted-foreground">{label}</p>
-              <p className="mt-1 font-display text-2xl font-extrabold text-muted-foreground/40" aria-label="Non disponible">
-                —
-              </p>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            { label: "Factures payées", value: formatFCFA(stats.paid) },
+            { label: "Reste à encaisser", value: formatFCFA(stats.unpaid) },
+            { label: "Devis", value: String(stats.devis) },
+            { label: "Factures", value: String(stats.factures) },
+          ].map((t) => (
+            <div key={t.label} className="rounded-xl border bg-card p-4">
+              <p className="text-xs font-medium text-muted-foreground">{t.label}</p>
+              <p className="tabular mt-1 font-display text-xl font-extrabold sm:text-2xl">{t.value}</p>
             </div>
           ))}
         </div>
