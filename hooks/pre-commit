@@ -1,0 +1,8 @@
+#!/bin/sh
+# Protection des secrets — avant chaque commit : analyse des fichiers indexés.
+. "${SECURE_GIT_HOME:-$HOME/.secure-git}/hooks/_lib.sh"
+find_gitleaks
+block_env_files "$(git diff --cached --name-only --diff-filter=ACMR)"
+run_gitleaks "Commit" git --pre-commit --staged .
+chain_local_hook pre-commit "$@"
+exit 0

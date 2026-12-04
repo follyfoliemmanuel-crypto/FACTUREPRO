@@ -1,0 +1,2 @@
+{{ range . }}   - {{ .File }} (ligne {{ .StartLine }}) : {{ .Description }}{{ if .Commit }} — commit {{ printf "%.8s" .Commit }}{{ end }}
+{{ end }}

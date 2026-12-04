@@ -1,0 +1,22 @@
+#!/bin/sh
+# Protection des secrets — avant chaque push : analyse de TOUS les commits envoyés.
+. "${SECURE_GIT_HOME:-$HOME/.secure-git}/hooks/_lib.sh"
+find_gitleaks
+remote="$1"
+zero=0000000000000000000000000000000000000000
+input=$(cat)
+printf '%s\n' "$input" | while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "$local_sha" ] && continue
+  [ "$local_sha" = "$zero" ] && continue          # suppression de branche : rien à analyser
+  if [ "$remote_sha" = "$zero" ]; then
+    # Nouvelle branche : commits absents de tout ce que le dépôt distant connaît déjà.
+    range="$local_sha --not --remotes=$remote"
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  files=$(git log --format= --name-only $range 2>/dev/null | sort -u)
+  block_env_files "$files"
+  run_gitleaks "Push vers $remote ($remote_ref)" git --log-opts="$range" . || exit 1
+done || exit 1
+printf '%s\n' "$input" | chain_local_hook pre-push "$@"
+exit 0
