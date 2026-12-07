@@ -85,7 +85,7 @@ export function AppShell({
         )}
       >
         <div className="flex items-center justify-between gap-2 px-1">
-          <Link href="/tableau-de-bord" className="px-1">
+          <Link href="/" className="px-1" aria-label="Accueil du site">
             <BrandMark />
           </Link>
           <button
@@ -101,6 +101,17 @@ export function AppShell({
           <Plus /> Nouveau document
         </Link>
         <nav className="mt-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-3 pr-1" aria-label="Navigation principale">
+          <Link
+            href="/"
+            aria-current={pathname === "/" ? "page" : undefined}
+            className={cn(
+              "flex h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+              pathname === "/" ? "bg-primary/[0.08] text-primary" : "text-foreground/70 hover:bg-secondary/70 hover:text-foreground",
+            )}
+          >
+            <Home className="size-[18px]" />
+            Accueil du site
+          </Link>
           {NAV.map((item) => {
             const active = isActive(pathname, item.href, item.exact);
             return (
@@ -175,7 +186,7 @@ export function AppShell({
             >
               <Menu className="size-5" />
             </button>
-            <Link href="/tableau-de-bord" aria-label="Accueil FACTURE PRO">
+            <Link href="/" aria-label="Accueil du site">
               <BrandMark />
             </Link>
           </div>
