@@ -79,7 +79,7 @@ export function SignInForm({ next, google }: { next: string; google: boolean }) 
     const email = String(fd.get("email") ?? "").trim().toLowerCase();
     const password = String(fd.get("password") ?? "");
     if (!email || !password) return "Saisissez votre e-mail et votre mot de passe.";
-    const { data, error: err } = await authClient.signIn.email({ email, password });
+    const { data, error: err } = await authClient.signIn.email({ email, password, rememberMe: true });
     if (err) return authErrorMessage(err, "signin");
     // Compte protégé par la 2FA (administrateurs) : code Google Authenticator demandé.
     if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) {
