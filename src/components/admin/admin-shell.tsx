@@ -17,6 +17,7 @@ import {
 import { BrandMark } from "@/components/layout/brand-mark";
 import { signOut } from "@/app/(auth)/actions";
 import { cn } from "@/lib/utils";
+import { AdminNotificationsBell } from "./admin-notifications-bell";
 
 const NAV = [
   { href: "/admin", label: "Tableau de bord", short: "Accueil", icon: LayoutDashboard, exact: true },
@@ -49,9 +50,12 @@ export function AdminShell({
       <aside className="sticky top-0 hidden h-dvh flex-col bg-ink px-3 py-5 text-white lg:flex">
         <div className="px-2">
           <BrandMark className="[&_span]:text-white" />
-          <span className="mt-2 inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider">
-            <ShieldCheck className="size-3.5" /> Administration
-          </span>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider">
+              <ShieldCheck className="size-3.5" /> Admin
+            </span>
+            <AdminNotificationsBell />
+          </div>
         </div>
         <nav className="mt-6 flex flex-col gap-1" aria-label="Navigation administration">
           {NAV.map((item) => {
@@ -102,11 +106,14 @@ export function AdminShell({
           <span className="flex items-center gap-2 font-display font-extrabold">
             <ShieldCheck className="size-5" /> Admin
           </span>
-          <form action={signOut}>
-            <button type="submit" className="rounded-lg p-2 hover:bg-white/10" aria-label="Se déconnecter">
-              <LogOut className="size-5" />
-            </button>
-          </form>
+          <div className="flex items-center gap-1">
+            <AdminNotificationsBell />
+            <form action={signOut}>
+              <button type="submit" className="rounded-lg p-2 hover:bg-white/10" aria-label="Se déconnecter">
+                <LogOut className="size-5" />
+              </button>
+            </form>
+          </div>
         </header>
         {/* Onglets défilants sur mobile */}
         <nav className="sticky top-14 z-20 flex gap-1 overflow-x-auto border-b bg-card px-2 py-1.5 lg:hidden" aria-label="Sections">

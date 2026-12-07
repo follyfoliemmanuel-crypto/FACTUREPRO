@@ -69,3 +69,37 @@ export async function createCodesAction(count: number, note: string, assignedToU
   if (r.ok) revalidatePath("/admin/codes");
   return r;
 }
+
+export async function getAdminNotificationsAction() {
+  const me = await adminOrNull();
+  if (!me) return { items: [], unread: 0 };
+  const [items, unread] = await Promise.all([
+    listAdminNotifications(me.user.id, 40),
+    (async () => {
+      const { countUnreadAdminNotifications } = await import("@/lib/data/notifications");
+      return countUnreadAdminNotifications(me.user.id);
+    })(),
+  ]);
+  return {
+    items: items.map((n) => ({
+      ...n,
+      createdAt: n.createdAt instanceof Date ? n.createdAt.toISOString() : String(n.createdAt),
+      readAt: n.readAt instanceof Date ? n.readAt.toISOString() : n.readAt ? String(n.readAt) : null,
+    })),
+    unread,
+  };
+}
+
+export async function markAdminNotificationReadAction(id: string) {
+  const me = await adminOrNull();
+  if (!me) return { ok: false };
+  await markAdminNotificationRead(me.user.id, str(id));
+  return { ok: true };
+}
+
+export async function markAllAdminNotificationsReadAction() {
+  const me = await adminOrNull();
+  if (!me) return { ok: false };
+  await markAllAdminNotificationsRead(me.user.id);
+  return { ok: true };
+}
