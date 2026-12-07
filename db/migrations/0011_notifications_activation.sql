@@ -1,4 +1,4 @@
-﻿-- 0011 : notifications in-app + extensions codes d'activation
+- 0011 : notifications in-app + extensions codes d'activation
 -- Migration additive.
 
 -- Extensions activation_codes
