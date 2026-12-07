@@ -132,6 +132,10 @@ export const activationCodes = fp.table(
     hint: text("hint").notNull(),
     status: text("status", { enum: ["active", "used", "revoked"] }).notNull().default("active"),
     createdBy: text("created_by").notNull(),
+    assignedToUserId: text("assigned_to_user_id").references(() => user.id, { onDelete: "set null" }),
+    expiresAt: ts("expires_at"),
+    lastSentAt: ts("last_sent_at"),
+    lastSentChannel: text("last_sent_channel"),
     usedBy: text("used_by"),
     usedAt: ts("used_at"),
     note: text("note").notNull().default(""),
@@ -140,6 +144,7 @@ export const activationCodes = fp.table(
   (t) => [
     uniqueIndex("activation_codes_hash_key").on(t.codeHash),
     check("activation_codes_status_check", sql`${t.status} in ('active','used','revoked')`),
+    index("activation_codes_assigned_idx").on(t.assignedToUserId, t.status, t.createdAt),
   ],
 );
 
@@ -267,3 +272,48 @@ export const guideProgress = fp.table("guide_progress", {
   lastStep: integer("last_step").notNull().default(0),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
+
+export const activationCodeSends = fp.table(
+  "activation_code_sends",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    codeId: uuid("code_id").notNull().references(() => activationCodes.id, { onDelete: "cascade" }),
+    adminId: text("admin_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    channel: text("channel", { enum: ["email", "whatsapp", "manual"] }).notNull(),
+    status: text("status", { enum: ["sent", "failed"] }).notNull(),
+    errorMessage: text("error_message").notNull().default(""),
+    recipient: text("recipient").notNull().default(""),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("activation_code_sends_code_idx").on(t.codeId, t.createdAt)],
+);
+
+export const notifications = fp.table(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    scope: text("scope", { enum: ["user", "admin"] }).notNull(),
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    href: text("href"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    readAt: ts("read_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("notifications_user_idx").on(t.userId, t.readAt, t.createdAt),
+    index("notifications_admin_idx").on(t.scope, t.createdAt),
+  ],
+);
+
+export const adminNotificationReads = fp.table(
+  "admin_notification_reads",
+  {
+    notificationId: uuid("notification_id").notNull().references(() => notifications.id, { onDelete: "cascade" }),
+    adminId: text("admin_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    readAt: ts("read_at").notNull().defaultNow(),
+  },
+  (t) => [index("admin_notification_reads_admin_idx").on(t.adminId, t.readAt)],
+);

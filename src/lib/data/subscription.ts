@@ -6,6 +6,7 @@ import { activationCodes, auditLog, payments, profiles } from "@/db/schema";
 import { normalizeTogoPhone } from "@/lib/phone";
 import { SUBSCRIPTION_DURATION_DAYS, SUBSCRIPTION_PRICE_FCFA } from "@/lib/subscription";
 import { audit } from "./audit";
+import { createAdminNotification } from "./notifications";
 
 export type Payment = typeof payments.$inferSelect;
 
@@ -67,21 +68,38 @@ export async function redeemCode(userId: string, raw: unknown): Promise<RedeemRe
           .from(activationCodes)
           .where(eq(activationCodes.codeHash, hashCode(code)))
           .for("update");
-        if (!c || c.status !== "active") return null;
+        if (!c || c.status !== "active") return { kind: "invalid" as const };
+        if (c.expiresAt && new Date(c.expiresAt).getTime() < Date.now()) return { kind: "expired" as const };
+        if (c.assignedToUserId && c.assignedToUserId !== userId) return { kind: "invalid" as const };
         await tx
           .update(activationCodes)
           .set({ status: "used", usedBy: userId, usedAt: sql`now()` })
           .where(eq(activationCodes.id, c.id));
         const endsAt = await extendSubscription(tx, userId);
         await audit(userId, "code.redeemed", c.id, { hint: c.hint }, tx);
-        return endsAt;
+        return { kind: "ok" as const, endsAt };
       })
     : null;
-  if (!result) {
+  if (!result || result.kind === "invalid") {
     await audit(userId, "code.failed");
     return { ok: false, error: "Code invalide ou déjà utilisé." };
   }
-  return { ok: true, endsAt: result };
+  if (result.kind === "expired") {
+    await audit(userId, "code.failed", undefined, { reason: "expired" });
+    return { ok: false, error: "Ce code a expiré." };
+  }
+  try {
+    await createAdminNotification({
+      type: "code_redeemed",
+      title: "Activation réussie",
+      body: "Un compte a activé son abonnement avec un code.",
+      href: "/admin/utilisateurs",
+      metadata: { userId },
+    });
+  } catch {
+    // ne pas bloquer l'activation si notif échoue
+  }
+  return { ok: true, endsAt: result.endsAt };
 }
 
 // --- Paiements déclarés --------------------------------------------------------

@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { authTables, profiles } from "@/db/schema";
 import { appBaseUrl } from "./base-url";
 import { emailConfigured, sendPasswordResetEmail } from "./email";
+import { createAdminNotification } from "@/lib/data/notifications";
 
 /**
  * Better Auth : la connexion tourne DANS l'application (aucun service externe).
@@ -62,6 +63,17 @@ export const auth = betterAuth({
       create: {
         after: async (created) => {
           await db.insert(profiles).values({ userId: created.id }).onConflictDoNothing();
+          try {
+            await createAdminNotification({
+              type: "user_created",
+              title: "Nouveau client inscrit",
+              body: `${created.name || "Utilisateur"} (${created.email || "sans email"}) vient de créer un compte.`,
+              href: "/admin/utilisateurs",
+              metadata: { userId: created.id, email: created.email ?? null, name: created.name ?? null },
+            });
+          } catch {
+            /* ne pas bloquer l'inscription */
+          }
         },
       },
     },

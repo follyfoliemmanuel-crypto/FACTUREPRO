@@ -1,10 +1,11 @@
 import "server-only";
-import { and, count, desc, eq, gt, ilike, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, ilike, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { activationCodes, auditLog, documents, payments, profiles, session, user } from "@/db/schema";
+import { activationCodes, activationCodeSends, auditLog, documents, payments, profiles, session, user } from "@/db/schema";
 import { audit } from "./audit";
 import { isUuid } from "./clients";
 import { extendSubscription, generateCode, hashCode } from "./subscription";
+import { createUserNotification, createAdminNotification } from "./notifications";
 
 /**
  * Opérations d'administration. `adminId` vient TOUJOURS de requireAdmin()
@@ -149,7 +150,7 @@ export async function reviewPayment(
   note = "",
 ): Promise<Result> {
   if (!isUuid(paymentId)) return { ok: false, error: "Paiement introuvable." };
-  return db.transaction(async (tx) => {
+  const res = await db.transaction(async (tx) => {
     const [p] = await tx.select().from(payments).where(eq(payments.id, paymentId)).for("update");
     if (!p) return { ok: false as const, error: "Paiement introuvable." };
     if (p.status !== "pending") return { ok: false as const, error: "Ce paiement a déjà été traité." };
@@ -163,8 +164,31 @@ export async function reviewPayment(
       message = `Paiement validé : abonnement actif jusqu'au ${end.toLocaleDateString("fr-FR")}.`;
     }
     await audit(adminId, `payment.${decision}`, p.id, { user_id: p.userId, reference: p.reference }, tx);
-    return { ok: true as const, message };
+    return { ok: true as const, message, decision, userId: p.userId, amount: p.amount, method: p.method, ref: p.reference, paymentId: p.id };
   });
+  if (!res.ok) return res;
+  try {
+    if (res.decision === "approved") {
+      await createAdminNotification({
+        type: "payment_approved",
+        title: "Nouveau paiement confirmé",
+        body: `Paiement ${res.amount} FCFA (${res.method}) confirmé.`,
+        href: `/admin/paiements/${res.paymentId}`,
+        metadata: { paymentId: res.paymentId, userId: res.userId, amount: res.amount },
+      });
+    } else {
+      await createAdminNotification({
+        type: "payment_rejected",
+        title: "Paiement refusé",
+        body: `Un paiement (${res.amount} FCFA, réf. ${res.ref}) a été refusé.`,
+        href: `/admin/paiements/${res.paymentId}`,
+        metadata: { paymentId: res.paymentId, userId: res.userId },
+      });
+    }
+  } catch {
+    /* ignore */
+  }
+  return { ok: true, message: res.message };
 }
 
 // --- Codes ---------------------------------------------------------------------
@@ -172,17 +196,40 @@ export async function reviewPayment(
 export const MAX_CODES_PER_BATCH = 50;
 
 /** Génère des codes : renvoyés UNE seule fois en clair, seule leur empreinte est stockée. */
-export async function createCodes(adminId: string, howMany: number, note = ""): Promise<{ ok: true; codes: string[] } | { ok: false; error: string }> {
+export async function createCodes(
+  adminId: string,
+  howMany: number,
+  note = "",
+  opts?: { assignedToUserId?: string | null; expiresInDays?: number | null },
+): Promise<{ ok: true; codes: string[] } | { ok: false; error: string }> {
   const n = Math.floor(howMany);
   if (!Number.isFinite(n) || n < 1 || n > MAX_CODES_PER_BATCH) {
     return { ok: false, error: `Entre 1 et ${MAX_CODES_PER_BATCH} codes à la fois.` };
   }
+  const assignedToUserId = opts?.assignedToUserId && isUuid(opts.assignedToUserId) ? opts.assignedToUserId : null;
+  if (opts?.assignedToUserId && !assignedToUserId) return { ok: false, error: "Utilisateur cible invalide." };
+  const expiresInDays = opts?.expiresInDays && Number.isFinite(opts.expiresInDays) ? Math.max(1, Math.min(365, Math.floor(opts.expiresInDays))) : null;
+  const expiresAt = expiresInDays ? new Date(Date.now() + expiresInDays * 86400000) : null;
   const codes = Array.from({ length: n }, generateCode);
   await db.transaction(async (tx) => {
     await tx.insert(activationCodes).values(
-      codes.map((c) => ({ codeHash: hashCode(c), hint: c.slice(-4), createdBy: adminId, note: note.slice(0, 120) })),
+      codes.map((c) => ({
+        codeHash: hashCode(c),
+        hint: c.slice(-4),
+        createdBy: adminId,
+        note: note.slice(0, 120),
+        assignedToUserId,
+        expiresAt,
+      })),
     );
-    await audit(adminId, "codes.created", null, { count: n, note: note.slice(0, 120) }, tx);
+    await audit(adminId, "codes.created", null, { count: n, note: note.slice(0, 120), assignedToUserId, expiresInDays }, tx);
+  });
+  await createAdminNotification({
+    type: "codes_created",
+    title: "Nouveaux codes d'activation générés",
+    body: `${n} code(s) généré(s)${assignedToUserId ? " (assigné(s) à un utilisateur)" : ""}.`,
+    href: "/admin/codes",
+    metadata: { count: n, assignedToUserId },
   });
   return { ok: true, codes };
 }
@@ -196,6 +243,10 @@ export async function listCodes(limit = 200) {
       note: activationCodes.note,
       createdAt: activationCodes.createdAt,
       usedAt: activationCodes.usedAt,
+      expiresAt: activationCodes.expiresAt,
+      assignedToUserId: activationCodes.assignedToUserId,
+      lastSentAt: activationCodes.lastSentAt,
+      lastSentChannel: activationCodes.lastSentChannel,
       usedByEmail: user.email,
     })
     .from(activationCodes)
@@ -213,7 +264,68 @@ export async function revokeCode(adminId: string, codeId: string): Promise<Resul
     .returning({ id: activationCodes.id });
   if (!rows.length) return { ok: false, error: "Code introuvable ou déjà utilisé." };
   await audit(adminId, "code.revoked", codeId);
+  await createAdminNotification({
+    type: "code_revoked",
+    title: "Code d'activation révoqué",
+    body: "Un code d'activation a été révoqué.",
+    href: "/admin/codes",
+    metadata: { codeId },
+  });
   return { ok: true, message: "Code révoqué." };
+}
+
+export async function assignCodeToUser(adminId: string, codeId: string, userId: string | null): Promise<Result> {
+  if (!isUuid(codeId)) return { ok: false, error: "Code introuvable." };
+  if (userId && !isUuid(userId)) return { ok: false, error: "Utilisateur invalide." };
+  const rows = await db
+    .update(activationCodes)
+    .set({ assignedToUserId: userId })
+    .where(and(eq(activationCodes.id, codeId), eq(activationCodes.status, "active")))
+    .returning({ id: activationCodes.id });
+  if (!rows.length) return { ok: false, error: "Code introuvable ou non actif." };
+  await audit(adminId, "code.assigned", codeId, { userId });
+  return { ok: true, message: userId ? "Code assigné à l'utilisateur." : "Assignation retirée." };
+}
+
+export async function sendCodeInAppNotification(adminId: string, codeId: string): Promise<Result> {
+  if (!isUuid(codeId)) return { ok: false, error: "Code introuvable." };
+  const [code] = await db
+    .select({ id: activationCodes.id, assignedToUserId: activationCodes.assignedToUserId, status: activationCodes.status })
+    .from(activationCodes)
+    .where(eq(activationCodes.id, codeId));
+  if (!code) return { ok: false, error: "Code introuvable." };
+  if (code.status !== "active") return { ok: false, error: "Ce code n'est plus actif." };
+  if (!code.assignedToUserId) return { ok: false, error: "Aucun utilisateur assigné à ce code." };
+  // Créer notification in-app pour le client
+  await createUserNotification({
+    userId: code.assignedToUserId,
+    type: "activation_code",
+    title: "Votre code d'activation est disponible !",
+    body: "L'administration FACTURE PRO vous a envoyé un code d'activation. Consultez votre espace d'activation pour continuer.",
+    href: "/activation",
+    metadata: { codeId },
+  });
+  await db
+    .update(activationCodes)
+    .set({ lastSentAt: sql`now()`, lastSentChannel: "manual" })
+    .where(eq(activationCodes.id, codeId));
+  await db.insert(activationCodeSends).values({
+    codeId,
+    adminId,
+    channel: "manual",
+    status: "sent",
+    errorMessage: "",
+    recipient: code.assignedToUserId,
+  });
+  await audit(adminId, "code.sent_inapp", codeId, { userId: code.assignedToUserId });
+  await createAdminNotification({
+    type: "code_sent",
+    title: "Code d'activation envoyé (dans l'app)",
+    body: "Une notification a été envoyée au client dans son espace.",
+    href: "/admin/codes",
+    metadata: { codeId, userId: code.assignedToUserId },
+  });
+  return { ok: true, message: "Notification envoyée au client dans son espace." };
 }
 
 // --- Journal -------------------------------------------------------------------
