@@ -1,12 +1,12 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/app-shell";
-import { requireAccess } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/session";
 import { ActivationClient } from "./ui";
 
 export const metadata: Metadata = { title: "Activation du compte" };
 
 export default async function ActivationPage() {
-  const { profile } = await requireAccess();
+  const { profile } = await requireUser();
   const endsAt = profile.subscriptionEndsAt ? new Date(profile.subscriptionEndsAt) : null;
   const status: "none" | "active" | "expired" =
     !endsAt ? "none" : endsAt.getTime() > Date.now() ? "active" : "expired";

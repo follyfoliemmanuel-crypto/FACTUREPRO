@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { BookOpen, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
+import { GuideTutorials } from "@/components/guide/guide-tutorials";
 
 export const metadata: Metadata = { title: "Aide & assistance" };
 
@@ -29,6 +30,7 @@ export default function AidePage() {
           </div>
         </div>
       </div>
+      <GuideTutorials />
       <div className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">
         <p className="font-semibold text-foreground">Assistant IA</p>
         <p className="mt-1">

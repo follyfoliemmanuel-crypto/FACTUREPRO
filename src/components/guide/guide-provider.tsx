@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { X, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { GUIDES, type GuideDef } from "./guides";
+import { FIRST_GUIDE_ID, GUIDES, type GuideDef } from "./guides";
 import { loadGuideProgressAction, saveGuideProgressAction, type GuideProgressState } from "@/app/(app)/guide/actions";
 
 interface GuideContextValue {
@@ -35,6 +35,7 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
   const [activeGuideId, setActiveGuideId] = React.useState<string | null>(null);
   const [stepIndex, setStepIndex] = React.useState(0);
   const [progress, setProgress] = React.useState<GuideProgressState | null>(null);
+  const [welcomePrompt, setWelcomePrompt] = React.useState(false);
 
   const activeGuide = React.useMemo(
     () => (activeGuideId ? GUIDES.find((g) => g.id === activeGuideId) ?? null : null),
@@ -50,8 +51,24 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
     void refreshProgress();
   }, [refreshProgress]);
 
+  React.useEffect(() => {
+    if (!progress) return;
+    const already =
+      progress.startedAt.includes(FIRST_GUIDE_ID) ||
+      progress.completedAt.includes(FIRST_GUIDE_ID) ||
+      progress.ignoredAt.includes(FIRST_GUIDE_ID);
+    setWelcomePrompt(!already);
+  }, [progress]);
+
+  const dismissWelcomePrompt = React.useCallback(async () => {
+    setWelcomePrompt(false);
+    await saveGuideProgressAction({ guideId: FIRST_GUIDE_ID, step: 0, action: "ignore" });
+    await refreshProgress();
+  }, [refreshProgress]);
+
   const startGuide = React.useCallback(
     async (guideId: string) => {
+      setWelcomePrompt(false);
       setActiveGuideId(guideId);
       setStepIndex(0);
       setOpen(true);
@@ -114,6 +131,24 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
       value={{ open, setOpen, activeGuide, stepIndex, progress, startGuide, nextStep, prevStep, endGuide, refreshProgress }}
     >
       {children}
+      {welcomePrompt && !open && (
+        <div className="fixed inset-0 z-[99] flex items-center justify-center bg-black/45 p-4" role="dialog" aria-label="Guide de démarrage">
+          <div className="w-full max-w-md rounded-2xl border bg-card p-5 shadow-xl">
+            <h2 className="font-display text-xl font-bold">Découvrir FACTURE PRO ?</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Un guide court vous accompagne : entreprise, client, devis, facture, PDF, WhatsApp.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button type="button" onClick={() => void startGuide(FIRST_GUIDE_ID)}>
+                Démarrer le guide
+              </Button>
+              <Button type="button" variant="outline" onClick={() => void dismissWelcomePrompt()}>
+                Ignorer pour l'instant
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
       <GuideOverlay />
     </GuideCtx.Provider>
   );

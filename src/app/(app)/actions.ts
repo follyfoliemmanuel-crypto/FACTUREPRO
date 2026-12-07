@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { userWithAccessOrNull } from "@/lib/auth/session";
 import { deleteObjectB2, StorageError, uploadForUserB2 } from "@/lib/storage/b2";
 import { deleteClient, saveClient, type Client, type ClientErrors } from "@/lib/data/clients";
-import { deleteDocument, saveDocument, setDocumentStatus, type DocumentInput, type SaveResult } from "@/lib/data/documents";
+import { convertDevisToFacture, deleteDocument, saveDocument, setDocumentStatus, type DocumentInput, type SaveResult } from "@/lib/data/documents";
 import { saveBrand, saveCompany, setLogo, companyOf } from "@/lib/data/profile";
 import { deleteExpense, saveExpense, type ExpenseInput } from "@/lib/data/expenses";
 import { addDocumentPayment, deleteDocumentPayment, type PaymentInput } from "@/lib/data/payments";
@@ -77,6 +77,17 @@ export async function saveDocumentAction(input: DocumentInput): Promise<SaveResu
   if (!me) return DENIED;
   const r = await saveDocument(me.user.id, input);
   if (r.ok) revalidatePath("/documents");
+  return r;
+}
+
+export async function convertDevisToFactureAction(id: string): Promise<SaveResult> {
+  const me = await userWithAccessOrNull();
+  if (!me) return DENIED;
+  const r = await convertDevisToFacture(me.user.id, id);
+  if (r.ok) {
+    revalidatePath("/documents");
+    revalidatePath(`/documents/${id}`);
+  }
   return r;
 }
 

@@ -47,8 +47,8 @@ export function DeclarePaymentForm({ receivers }: { receivers: { flooz: string; 
       <Field label="Numéro qui a payé" htmlFor="phone">
         <Input id="phone" name="phone" type="tel" inputMode="tel" placeholder="90 12 34 56" required />
       </Field>
-      <Field label="Référence de la transaction" htmlFor="reference" hint="Présente dans le SMS de confirmation.">
-        <Input id="reference" name="reference" maxLength={40} autoComplete="off" required className="uppercase" />
+      <Field label="Référence de la transaction (facultative)" htmlFor="reference" hint="Si vous l'avez sous la main ; le numéro qui a payé reste obligatoire.">
+        <Input id="reference" name="reference" maxLength={40} autoComplete="off" className="uppercase" />
       </Field>
       <Result state={state} />
       <Submit>Déclarer mon paiement</Submit>

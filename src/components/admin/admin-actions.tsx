@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { ConfirmAction } from "./confirm-action";
 import {
   approvePaymentAction,
+  assignCodeToUserAction,
   createCodesAction,
   endSubscriptionAction,
   grantMonthAction,
@@ -116,6 +117,33 @@ export function RevokeCodeButton({ id, hint }: { id: string; hint: string }) {
   );
 }
 
+export function AssignCodeUserButton({ id, users }: { id: string; users: { id: string; email: string; name?: string | null }[] }) {
+  const [userId, setUserId] = React.useState("");
+  const [msg, setMsg] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  async function run() {
+    setBusy(true);
+    setMsg(null);
+    const r = await assignCodeToUserAction(id, userId);
+    setMsg(r.ok ? (r.message ?? "Assigné") : (r.error ?? "Erreur"));
+    setBusy(false);
+  }
+  return (
+    <div className="flex min-w-[220px] flex-col gap-1">
+      <select value={userId} onChange={(e) => setUserId(e.target.value)} className="h-8 rounded-md border bg-background px-2 text-xs">
+        <option value="">Assigner à…</option>
+        {users.map((u) => (
+          <option key={u.id} value={u.id}>{u.email}</option>
+        ))}
+      </select>
+      <Button type="button" size="sm" variant="outline" disabled={!userId || busy} onClick={() => void run()}>
+        Associer
+      </Button>
+      {msg && <p className="text-[11px] text-muted-foreground">{msg}</p>}
+    </div>
+  );
+}
+
 export function SendCodeInAppButton({ id }: { id: string }) {
   return (
     <ConfirmAction
@@ -129,9 +157,11 @@ export function SendCodeInAppButton({ id }: { id: string }) {
   );
 }
 
-export function CodeGenerator() {
+export function CodeGenerator({ users = [] }: { users?: { id: string; email: string; name?: string | null }[] }) {
   const [count, setCount] = React.useState("5");
   const [note, setNote] = React.useState("");
+  const [assignedToUserId, setAssignedToUserId] = React.useState("");
+  const [expiresInDays, setExpiresInDays] = React.useState("");
   const [codes, setCodes] = React.useState<string[]>([]);
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -143,7 +173,12 @@ export function CodeGenerator() {
     setBusy(true);
     setError(null);
     try {
-      const r = await createCodesAction(Number(count), note);
+      const r = await createCodesAction(
+        Number(count),
+        note,
+        assignedToUserId || undefined,
+        expiresInDays ? Number(expiresInDays) : undefined,
+      );
       if (!r.ok || !r.codes) setError(r.error ?? "Génération impossible.");
       else {
         setCodes(r.codes);
@@ -158,16 +193,31 @@ export function CodeGenerator() {
 
   return (
     <div className="space-y-4">
-      <form onSubmit={generate} className="grid gap-3 sm:grid-cols-[120px_1fr_auto] sm:items-end">
-        <Field label="Nombre" htmlFor="count">
-          <Input id="count" type="number" min={1} max={50} value={count} onChange={(e) => setCount(e.target.value)} />
-        </Field>
-        <Field label="Note interne" htmlFor="note" optional>
-          <Input id="note" maxLength={120} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex. paiements Flooz du 4 déc." />
-        </Field>
-        <Button type="submit" loading={busy}>
-          <KeyRound /> Générer
-        </Button>
+      <form onSubmit={generate} className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-[120px_1fr_auto] sm:items-end">
+          <Field label="Nombre" htmlFor="count">
+            <Input id="count" type="number" min={1} max={50} value={count} onChange={(e) => setCount(e.target.value)} />
+          </Field>
+          <Field label="Note interne" htmlFor="note" optional>
+            <Input id="note" maxLength={120} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex. paiement Flooz" />
+          </Field>
+          <Button type="submit" loading={busy}>
+            <KeyRound /> Générer
+          </Button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Assigner à un utilisateur" htmlFor="assignedToUserId" optional>
+            <select id="assignedToUserId" value={assignedToUserId} onChange={(e) => setAssignedToUserId(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+              <option value="">Aucun (code libre)</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>{u.email}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Durée de validité (jours)" htmlFor="expiresInDays" optional hint="Vide = pas d'expiration.">
+            <Input id="expiresInDays" type="number" min={1} max={365} value={expiresInDays} onChange={(e) => setExpiresInDays(e.target.value)} />
+          </Field>
+        </div>
       </form>
       {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
       {codes.length > 0 && (

@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomInt } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { and, count, desc, eq, gt, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import { activationCodes, auditLog, payments, profiles } from "@/db/schema";
@@ -114,9 +114,15 @@ export async function declarePayment(
   if (!method) return { ok: false, error: "Choisissez Flooz ou TMoney." };
   const phone = normalizeTogoPhone(String(raw.phone ?? ""));
   if (!phone.ok) return { ok: false, error: `Numéro utilisé pour payer : ${phone.error}` };
-  const reference = String(raw.reference ?? "").trim().toUpperCase().replace(/\s+/g, "");
-  if (!/^[A-Z0-9.\-_/]{4,40}$/.test(reference)) {
-    return { ok: false, error: "Référence de transaction invalide (4 à 40 lettres ou chiffres, reçue par SMS)." };
+  const suppliedReference = String(raw.reference ?? "").trim().toUpperCase().replace(/\s+/g, "");
+  let reference = suppliedReference;
+  if (reference) {
+    if (!/^[A-Z0-9.\-_/]{4,40}$/.test(reference)) {
+      return { ok: false, error: "Référence de transaction invalide (facultative ; 4 à 40 lettres ou chiffres)." };
+    }
+  } else {
+    // Référence interne si le client n'a pas de référence SMS sous la main.
+    reference = `AUTO-${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
   }
   const [{ pending }] = await db
     .select({ pending: count() })
@@ -134,7 +140,6 @@ export async function declarePayment(
   await audit(userId, "payment.declared", inserted[0].id, { method, reference });
   return { ok: true };
 }
-
 export async function myPayments(userId: string, limit = 10): Promise<Payment[]> {
   return db.select().from(payments).where(eq(payments.userId, userId)).orderBy(desc(payments.createdAt)).limit(limit);
 }

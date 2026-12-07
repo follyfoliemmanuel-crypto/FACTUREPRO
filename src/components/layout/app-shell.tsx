@@ -1,4 +1,5 @@
 "use client";
+import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -8,6 +9,7 @@ import {
   HelpCircle,
   Home,
   LayoutDashboard,
+  Menu,
   Palette,
   LogOut,
   Plus,
@@ -17,6 +19,7 @@ import {
   Store,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 import { cn } from "@/lib/utils";
@@ -59,15 +62,40 @@ export function AppShell({
   locked?: boolean;
 }) {
   const pathname = usePathname();
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const mobileNav = [NAV[0], NAV[2], null, NAV[3], NAV[1]];
+
+  React.useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
       {/* Barre latérale (ordinateur / tablette paysage) */}
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-border/70 bg-card/80 px-3 py-4 backdrop-blur lg:flex">
-        <Link href="/tableau-de-bord" className="px-2">
-          <BrandMark />
-        </Link>
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 bg-black/40 lg:hidden" onClick={() => setMobileMenuOpen(false)} aria-hidden />
+      )}
+      <aside
+        className={cn(
+          "h-dvh flex-col border-r border-border/70 bg-card px-3 py-4 backdrop-blur",
+          mobileMenuOpen
+            ? "fixed inset-y-0 left-0 z-[60] flex w-[272px] max-w-[85vw] shadow-xl"
+            : "sticky top-0 hidden lg:flex lg:bg-card/80",
+        )}
+      >
+        <div className="flex items-center justify-between gap-2 px-1">
+          <Link href="/tableau-de-bord" className="px-1">
+            <BrandMark />
+          </Link>
+          <button
+            type="button"
+            className="rounded-lg p-2 text-muted-foreground hover:bg-secondary lg:hidden"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Fermer le menu"
+          >
+            <X className="size-5" />
+          </button>
+        </div>
         <Link href="/documents/nouveau" data-guide="create-document-btn" className={cn(buttonVariants({ size: "default" }), "mx-1 mt-4 w-[calc(100%-0.5rem)] justify-center")}>
           <Plus /> Nouveau document
         </Link>
@@ -124,9 +152,19 @@ export function AppShell({
       <div className="flex min-w-0 flex-col">
         {/* En-tête mobile */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border/70 bg-background/95 px-4 backdrop-blur lg:hidden">
-          <Link href="/tableau-de-bord" aria-label="Accueil FACTURE PRO">
-            <BrandMark />
-          </Link>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="rounded-lg p-2 text-muted-foreground hover:bg-secondary"
+              aria-label="Ouvrir le menu"
+            >
+              <Menu className="size-5" />
+            </button>
+            <Link href="/tableau-de-bord" aria-label="Accueil FACTURE PRO">
+              <BrandMark />
+            </Link>
+          </div>
           <div className="flex items-center gap-1">
             <UserNotificationsBell />
             {account.isAdmin && (

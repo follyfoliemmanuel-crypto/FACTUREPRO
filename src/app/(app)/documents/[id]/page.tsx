@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ConvertDevisButton } from "@/components/documents/convert-devis-button";
 import { DocumentEditor } from "@/components/documents/document-editor";
 import { PaymentsPanel } from "@/components/documents/payments-panel";
 import { requireAccess } from "@/lib/auth/session";
@@ -20,6 +21,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
 
   return (
     <>
+      {doc.type === "devis" && <ConvertDevisButton id={doc.id} />}
       <DocumentEditor
         key={doc.id}
         initialType={doc.type}

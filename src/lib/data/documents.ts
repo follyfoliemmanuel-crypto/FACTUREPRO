@@ -138,6 +138,22 @@ export async function listDocuments(
   return db.select().from(documents).where(and(...conds)).orderBy(desc(documents.createdAt)).limit(limit);
 }
 
+export async function convertDevisToFacture(userId: string, id: unknown): Promise<SaveResult> {
+  if (!isUuid(id)) return { ok: false, error: "Document introuvable." };
+  const source = await getDocument(userId, id);
+  if (!source || source.type !== "devis") return { ok: false, error: "Devis introuvable." };
+  return saveDocument(userId, {
+    type: "facture",
+    date: source.issueDate,
+    dueDate: source.dueDate ?? undefined,
+    clientId: source.clientId,
+    client: source.client,
+    items: source.items,
+    discount: source.discount,
+    notes: source.notes,
+  });
+}
+
 export async function getDocument(userId: string, id: unknown): Promise<DocumentRow | null> {
   if (!isUuid(id)) return null;
   const [d] = await db.select().from(documents).where(and(eq(documents.id, id), eq(documents.userId, userId)));
