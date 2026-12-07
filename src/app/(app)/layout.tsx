@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <WorkspaceProvider initialCompany={company} initialBrand={brandOf(profile)}>
       <GuideProvider>
-        <AppShell account={{ email: user.email, isAdmin: profile.role === "admin" }}>{children}</AppShell>
+        <AppShell account={{ email: user.email, name: user.name, isAdmin: profile.role === "admin" }}>{children}</AppShell>
         <GuideFab />
       </GuideProvider>
     </WorkspaceProvider>

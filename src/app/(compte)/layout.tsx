@@ -11,7 +11,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
   const company = await companyOf(profile);
   return (
     <WorkspaceProvider initialCompany={company} initialBrand={brandOf(profile)}>
-      <AppShell account={{ email: user.email, isAdmin: profile.role === "admin" }} locked={!access}>
+      <AppShell account={{ email: user.email, name: user.name, isAdmin: profile.role === "admin" }} locked={!access}>
         {children}
       </AppShell>
     </WorkspaceProvider>

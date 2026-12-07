@@ -48,6 +48,7 @@ function isActive(pathname: string, href: string, exact?: boolean) {
 
 export interface ShellAccount {
   email: string;
+  name?: string;
   isAdmin: boolean;
 }
 
@@ -132,9 +133,22 @@ export function AppShell({
             </Link>
           )}
           <div className="rounded-xl border bg-background/60 p-3">
-            <p className="truncate text-xs text-muted-foreground" title={account.email}>
-              {account.email}
-            </p>
+            <Link href="/parametres" className="flex items-center gap-3 rounded-lg hover:text-primary">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+                {(account.name || account.email).trim().charAt(0).toUpperCase() || "U"}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold" title={account.name || account.email}>
+                  {account.name || account.email}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground" title={account.email}>
+                  {account.email}
+                </span>
+              </span>
+            </Link>
+            <Link href="/parametres" className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-primary">
+              <Settings className="size-4" /> Mon profil
+            </Link>
             {account.isAdmin && (
               <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
                 <ShieldCheck className="size-3" /> Administrateur
