@@ -29,7 +29,15 @@ export interface Current {
  * Mis en cache pour la durée d'une requête.
  */
 export const getCurrent = cache(async (): Promise<Current | null> => {
-  const data = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  let data: Awaited<ReturnType<typeof auth.api.getSession>>;
+  try {
+    data = await auth.api.getSession({ headers: await headers() });
+  } catch (error) {
+    // Une panne temporaire de vérification n'est PAS une session expirée :
+    // on ne redirige pas vers /connexion si Better Auth n'a pas pu lire la session.
+    console.error("[auth] vérification de session impossible", error);
+    throw error;
+  }
   if (!data?.user || !data.session) return null;
   const s = data.session as typeof data.session & { mfaVerifiedAt?: Date | string | null };
   const u = data.user as typeof data.user & { twoFactorEnabled?: boolean | null };
