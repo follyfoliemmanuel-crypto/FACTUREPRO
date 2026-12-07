@@ -49,8 +49,8 @@ export const auth = betterAuth({
     : {},
 
   session: {
-    expiresIn: 60 * 60 * 24 * 30,
-    updateAge: 60 * 60 * 24,
+    expiresIn: 60 * 60 * 24 * 90,
+    updateAge: 60 * 60,
     additionalFields: {
       // Écrit uniquement par le serveur (src/lib/auth/mfa.ts), jamais saisi par le client.
       mfaVerifiedAt: { type: "date", required: false, input: false },
