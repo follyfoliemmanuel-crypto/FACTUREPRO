@@ -8,6 +8,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { authClient } from "@/lib/auth/client";
 import { authErrorMessage } from "@/lib/auth/errors";
 import { safeNext } from "@/lib/auth/safe-next";
+import { preparePersistentSession } from "@/app/(auth)/actions";
 
 export { safeNext } from "@/lib/auth/safe-next";
 
@@ -47,6 +48,7 @@ export function GoogleButton({ next }: { next: string }) {
           setLoading(true);
           setError(null);
           try {
+            await preparePersistentSession();
             await authClient.signIn.social({ provider: "google", callbackURL: next });
           } catch {
             setError("Connexion Google impossible. Réessayez.");
