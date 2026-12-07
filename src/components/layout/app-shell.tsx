@@ -22,6 +22,7 @@ import { signOut } from "@/app/(auth)/actions";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand-mark";
 import { buttonVariants } from "@/components/ui/button";
+import { UserNotificationsBell } from "@/components/notifications/user-bell";
 
 const NAV = [
   { href: "/tableau-de-bord", label: "Tableau de bord", short: "Accueil", icon: LayoutDashboard, mobileIcon: Home },
@@ -91,6 +92,9 @@ export function AppShell({
           })}
         </nav>
         <div className="shrink-0 space-y-2 border-t border-border/60 pt-3">
+          <div className="flex justify-end px-1">
+            <UserNotificationsBell />
+          </div>
           {account.isAdmin && (
             <Link
               href="/admin"
@@ -123,7 +127,8 @@ export function AppShell({
           <Link href="/tableau-de-bord" aria-label="Accueil FACTURE PRO">
             <BrandMark />
           </Link>
-          <div className="flex items-center">
+          <div className="flex items-center gap-1">
+            <UserNotificationsBell />
             {account.isAdmin && (
               <Link href="/admin" className={cn(buttonVariants({ variant: "ghost", size: "icon" }))} aria-label="Administration">
                 <ShieldCheck className="size-5" />

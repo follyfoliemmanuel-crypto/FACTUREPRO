@@ -12,6 +12,7 @@ import {
   grantMonthAction,
   rejectPaymentAction,
   revokeCodeAction,
+  sendCodeInAppAction,
   setUserStatusAction,
 } from "@/app/admin/(secure)/actions";
 import { SUBSCRIPTION_PRICE_LABEL } from "@/lib/subscription";
@@ -111,6 +112,19 @@ export function RevokeCodeButton({ id, hint }: { id: string; hint: string }) {
       destructive
       run={() => revokeCodeAction(id)}
       successMessage="Code révoqué"
+    />
+  );
+}
+
+export function SendCodeInAppButton({ id }: { id: string }) {
+  return (
+    <ConfirmAction
+      trigger="Notifier (app)"
+      title="Envoyer une notification in-app ?"
+      description="Le client recevra une notification dans son espace FACTURE PRO avec un lien vers l'activation."
+      confirmLabel="Envoyer"
+      run={() => sendCodeInAppAction(id)}
+      successMessage="Notification envoyée"
     />
   );
 }

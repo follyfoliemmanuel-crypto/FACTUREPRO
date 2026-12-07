@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { adminOrNull } from "@/lib/auth/session";
-import { createCodes, endSubscription, grantMonth, reviewPayment, revokeCode, setUserStatus } from "@/lib/data/admin";
+import { assignCodeToUser, createCodes, endSubscription, grantMonth, reviewPayment, revokeCode, sendCodeInAppNotification, setUserStatus } from "@/lib/data/admin";
 
 /**
  * Actions d'administration : session + rôle admin relu en base + 2FA vérifiée
@@ -51,10 +51,21 @@ export async function revokeCodeAction(id: string): Promise<ActionResult> {
   return run((admin) => revokeCode(admin, str(id)), "/admin/codes");
 }
 
-export async function createCodesAction(count: number, note: string): Promise<{ ok: boolean; error?: string; codes?: string[] }> {
+export async function assignCodeToUserAction(codeId: string, userId: string): Promise<ActionResult> {
+  return run((admin) => assignCodeToUser(admin, str(codeId), userId ? str(userId, 128) : null), "/admin/codes");
+}
+
+export async function sendCodeInAppAction(codeId: string): Promise<ActionResult> {
+  return run((admin) => sendCodeInAppNotification(admin, str(codeId)), "/admin/codes");
+}
+
+export async function createCodesAction(count: number, note: string, assignedToUserId?: string, expiresInDays?: number): Promise<{ ok: boolean; error?: string; codes?: string[] }> {
   const me = await adminOrNull();
   if (!me) return DENIED;
-  const r = await createCodes(me.user.id, Number(count), str(note, 120));
+  const r = await createCodes(me.user.id, Number(count), str(note, 120), {
+    assignedToUserId: assignedToUserId ? str(assignedToUserId, 128) : null,
+    expiresInDays: expiresInDays && Number.isFinite(expiresInDays) ? Number(expiresInDays) : null,
+  });
   if (r.ok) revalidatePath("/admin/codes");
   return r;
 }
