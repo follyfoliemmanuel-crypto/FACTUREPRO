@@ -81,6 +81,10 @@ export const auth = betterAuth({
     },
   },
 
+  // Les échecs de retour OAuth (Google) reviennent sur notre page de connexion,
+  // qui traduit le code d'erreur en message français.
+  onAPIError: { errorURL: "/connexion" },
+
   plugins: [
     twoFactor({
       issuer: "FACTURE PRO",

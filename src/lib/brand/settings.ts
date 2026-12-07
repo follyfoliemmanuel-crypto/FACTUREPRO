@@ -5,7 +5,7 @@
 import { normalizeHex } from "./color";
 import { defaultBrandSettings } from "./defaults";
 import { buildPalette, pickRoles } from "./palette";
-import { buildTheme } from "./styles";
+import { buildTheme, STYLE_IDS } from "./styles";
 import type { BrandPalette, BrandSettings, ColorAnalysis, DocumentStyleId, DocumentTheme, ManualColors } from "./types";
 
 export type DocType = "devis" | "facture";
@@ -90,7 +90,7 @@ export function parseBrandSettings(raw: unknown): BrandSettings {
   const d = defaultBrandSettings();
   if (!raw || typeof raw !== "object") return d;
   const r = raw as Partial<BrandSettings>;
-  const styles: DocumentStyleId[] = ["classique", "moderne", "elegant"];
+  const styles: DocumentStyleId[] = STYLE_IDS;
   const safeHex = (v: unknown, fb: string) => {
     try {
       return typeof v === "string" ? normalizeHex(v) : fb;

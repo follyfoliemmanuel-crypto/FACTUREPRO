@@ -4,14 +4,12 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { authClient } from "@/lib/auth/client";
 import { authErrorMessage } from "@/lib/auth/errors";
+import { safeNext } from "@/lib/auth/safe-next";
 
-/** N'autorise que des redirections internes. */
-export function safeNext(raw: string | null | undefined, fallback: string): string {
-  const v = raw ?? "";
-  return v.startsWith("/") && !v.startsWith("//") && !v.startsWith("/\\") ? v : fallback;
-}
+export { safeNext } from "@/lib/auth/safe-next";
 
 /** Envoi d'un formulaire : lit les champs, bloque le double clic, gère l'erreur. */
 function useSubmit(handler: (fd: FormData) => Promise<string | null>) {
@@ -104,7 +102,7 @@ export function SignInForm({ next, google }: { next: string; google: boolean }) 
           <Input id="email" name="email" type="email" autoComplete="email" required />
         </Field>
         <Field label="Mot de passe" htmlFor="password">
-          <Input id="password" name="password" type="password" autoComplete="current-password" required />
+          <PasswordInput id="password" name="password" autoComplete="current-password" required />
         </Field>
         <Link href="/mot-de-passe-oublie" className="-mt-2 block text-right text-sm text-primary hover:underline">
           Mot de passe oublié ?
@@ -129,10 +127,14 @@ export function SignUpForm({ google }: { google: boolean }) {
     const name = String(fd.get("name") ?? "").trim().slice(0, 120);
     const email = String(fd.get("email") ?? "").trim().toLowerCase();
     const password = String(fd.get("password") ?? "");
+    const confirm = String(fd.get("confirm") ?? "");
+    const terms = fd.get("terms");
     if (!name) return "Indiquez votre nom ou celui de votre activité.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Adresse e-mail invalide.";
     if (password.length < 10) return "Le mot de passe doit contenir au moins 10 caractères.";
     if (password.length > 128) return "Mot de passe trop long (128 caractères maximum).";
+    if (password !== confirm) return "Les deux mots de passe ne correspondent pas.";
+    if (!terms) return "Veuillez accepter les conditions d’utilisation pour continuer.";
     const { error: err } = await authClient.signUp.email({ name, email, password });
     if (err) return authErrorMessage(err, "signup");
     window.location.assign("/abonnement");
@@ -154,8 +156,25 @@ export function SignUpForm({ google }: { google: boolean }) {
           <Input id="email" name="email" type="email" autoComplete="email" required />
         </Field>
         <Field label="Mot de passe" htmlFor="password" hint="10 caractères minimum.">
-          <Input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required />
+          <PasswordInput id="password" name="password" autoComplete="new-password" minLength={10} required />
         </Field>
+        <Field label="Confirmer le mot de passe" htmlFor="confirm">
+          <PasswordInput id="confirm" name="confirm" autoComplete="new-password" minLength={10} required />
+        </Field>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="terms" required className="mt-0.5 size-4 accent-[var(--primary)]" />
+          <span className="text-muted-foreground">
+            J’accepte les{" "}
+            <Link href="/conditions" className="font-semibold text-primary hover:underline" target="_blank" rel="noopener noreferrer">
+              conditions d’utilisation
+            </Link>{" "}
+            et la{" "}
+            <Link href="/confidentialite" className="font-semibold text-primary hover:underline" target="_blank" rel="noopener noreferrer">
+              politique de confidentialité
+            </Link>{" "}
+            de FACTURE PRO.
+          </span>
+        </label>
         {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
         <Button type="submit" size="lg" className="w-full" loading={pending}>
           Créer mon compte
@@ -224,10 +243,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <Field label="Nouveau mot de passe" htmlFor="password" hint="10 caractères minimum.">
-        <Input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required />
+        <PasswordInput id="password" name="password" autoComplete="new-password" minLength={10} required />
       </Field>
       <Field label="Confirmer le mot de passe" htmlFor="confirm">
-        <Input id="confirm" name="confirm" type="password" autoComplete="new-password" minLength={10} required />
+        <PasswordInput id="confirm" name="confirm" autoComplete="new-password" minLength={10} required />
       </Field>
       {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
       <Button type="submit" size="lg" className="w-full" loading={pending}>

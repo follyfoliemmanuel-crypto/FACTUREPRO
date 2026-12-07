@@ -8,10 +8,13 @@ import { cn } from "@/lib/utils";
 import { formatFCFA } from "@/lib/format";
 
 export interface DashboardStats {
-  devis: number;
-  factures: number;
-  paid: number;
-  unpaid: number;
+  devisTotal: number;
+  devisEnvoyes: number;
+  devisAcceptes: number;
+  facturesTotal: number;
+  facturesPayees: number;
+  paidAmount: number;
+  unpaidAmount: number;
 }
 
 export function DashboardView({ stats }: { stats: DashboardStats }) {
@@ -69,10 +72,10 @@ export function DashboardView({ stats }: { stats: DashboardStats }) {
         </h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
-            { label: "Factures payées", value: formatFCFA(stats.paid) },
-            { label: "Reste à encaisser", value: formatFCFA(stats.unpaid) },
-            { label: "Devis", value: String(stats.devis) },
-            { label: "Factures", value: String(stats.factures) },
+            { label: "Factures payées", value: formatFCFA(stats.paidAmount) },
+            { label: "Reste à encaisser", value: formatFCFA(stats.unpaidAmount) },
+            { label: "Devis (total)", value: String(stats.devisTotal) },
+            { label: "Factures (total)", value: String(stats.facturesTotal) },
           ].map((t) => (
             <div key={t.label} className="rounded-xl border bg-card p-4">
               <p className="text-xs font-medium text-muted-foreground">{t.label}</p>

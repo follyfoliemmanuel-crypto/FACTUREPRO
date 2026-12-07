@@ -16,6 +16,7 @@ import {
   resetToAuto,
   activePalette,
   styleFor,
+  STYLE_IDS,
   parseBrandSettings,
   defaultBrandSettings,
   FALLBACK_ROLES,
@@ -138,14 +139,15 @@ describe("Palettes et contraste", () => {
     assert.ok(manualWarnings(FALLBACK_ROLES, { background: "#111827" }).length > 0);
   });
 
-  it("les 3 styles utilisent tous la palette du logo", async () => {
+  it("les 10 designs utilisent tous la palette du logo", async () => {
     const a = await analysisOf("multicolore");
     const p = buildPalette(pickRoles(a));
     const themes = buildAllThemes(p);
-    assert.deepEqual(themes.map((t) => t.id), ["classique", "moderne", "elegant"]);
+    assert.ok(themes.length >= 10);
+    assert.deepEqual(themes.map((t) => t.id), STYLE_IDS);
     for (const t of themes) assert.equal(t.palette, p);
-    assert.notDeepEqual(themes[0].header, themes[1].header);
-    assert.notDeepEqual(themes[1].header, themes[2].header);
+    assert.ok(new Set(themes.map((t) => t.header)).size >= 3);
+    assert.ok(new Set(themes.map((t) => t.total.variant)).size >= 3);
   });
 });
 

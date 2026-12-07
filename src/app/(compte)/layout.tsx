@@ -8,8 +8,9 @@ export const dynamic = "force-dynamic";
 /** Pages accessibles sans abonnement actif (connexion requise) : l'abonnement. */
 export default async function AccountLayout({ children }: { children: React.ReactNode }) {
   const { user, profile, access } = await requireUser("/abonnement");
+  const company = await companyOf(profile);
   return (
-    <WorkspaceProvider initialCompany={companyOf(profile)} initialBrand={brandOf(profile)}>
+    <WorkspaceProvider initialCompany={company} initialBrand={brandOf(profile)}>
       <AppShell account={{ email: user.email, isAdmin: profile.role === "admin" }} locked={!access}>
         {children}
       </AppShell>

@@ -1,10 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { userWithAccessOrNull } from "@/lib/auth/session";
-import { CloudinaryError, destroyAsset, mediaUrl, uploadForUser } from "@/lib/cloudinary/server";
+import { deleteObjectB2, StorageError, uploadForUserB2 } from "@/lib/storage/b2";
 import { deleteClient, saveClient, type Client, type ClientErrors } from "@/lib/data/clients";
 import { deleteDocument, saveDocument, setDocumentStatus, type DocumentInput, type SaveResult } from "@/lib/data/documents";
-import { saveBrand, saveCompany, setLogo } from "@/lib/data/profile";
+import { saveBrand, saveCompany, setLogo, companyOf } from "@/lib/data/profile";
+import { deleteExpense, saveExpense, type ExpenseInput } from "@/lib/data/expenses";
+import { addDocumentPayment, deleteDocumentPayment, type PaymentInput } from "@/lib/data/payments";
 import type { CompanyErrors } from "@/lib/company";
 
 /**
@@ -44,26 +46,28 @@ export async function uploadLogoAction(formData: FormData): Promise<LogoResult> 
   const file = formData.get("file");
   if (!(file instanceof File)) return { ok: false, error: "Aucun fichier reçu." };
   try {
-    const up = await uploadForUser(me.user.id, "logo", file);
+    const up = await uploadForUserB2(me.user.id, "logo", file);
     if ("error" in up) return { ok: false, error: up.error };
-    const old = await setLogo(me.user.id, up.publicId, up.version);
-    if (old) await destroyAsset(old, "upload").catch((e) => console.error("[logo] ancien fichier non supprimé", e));
+    const oldKey = await setLogo(me.user.id, up.key);
+    if (oldKey) await deleteObjectB2(oldKey).catch((e) => console.error("[logo] ancien fichier non supprimé", e));
     revalidatePath("/", "layout");
+    const { presignGetObjectB2 } = await import("@/lib/storage/b2");
+    const url = await presignGetObjectB2(up.key, 3600).catch(() => "");
     return {
       ok: true,
-      logo: { pdfUrl: mediaUrl(up.publicId, up.version, "logoPdf"), displayUrl: mediaUrl(up.publicId, up.version, "logoDisplay") },
+      logo: { pdfUrl: url, displayUrl: url },
     };
   } catch (e) {
     console.error("[logo] envoi", e);
-    return { ok: false, error: e instanceof CloudinaryError ? e.message : "L'envoi du logo a échoué. Réessayez." };
+    return { ok: false, error: e instanceof StorageError ? e.message : "L'envoi du logo a échoué. Réessayez." };
   }
 }
 
 export async function removeLogoAction(): Promise<{ ok: boolean; error?: string }> {
   const me = await userWithAccessOrNull();
   if (!me) return DENIED;
-  const old = await setLogo(me.user.id, null, null);
-  if (old) await destroyAsset(old, "upload").catch((e) => console.error("[logo] suppression", e));
+  const oldKey = await setLogo(me.user.id, null);
+  if (oldKey) await deleteObjectB2(oldKey).catch((e) => console.error("[logo] suppression", e));
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -112,3 +116,70 @@ export async function deleteClientAction(id: string): Promise<{ ok: boolean; err
   if (ok) revalidatePath("/clients");
   return ok ? { ok } : { ok, error: "Client introuvable." };
 }
+
+// --- Dépenses ----------------------------------------------------------------
+
+export async function saveExpenseAction(
+  input: ExpenseInput,
+): Promise<{ ok: true } | { ok: false; error: string; errors?: Record<string, string> }> {
+  const me = await userWithAccessOrNull();
+  if (!me) return DENIED;
+  const r = await saveExpense(me.user.id, input);
+  if (!r.ok) return { ok: false, error: r.error, errors: r.errors };
+  revalidatePath("/depenses");
+  return { ok: true };
+}
+
+export async function deleteExpenseAction(id: string): Promise<{ ok: boolean; error?: string }> {
+  const me = await userWithAccessOrNull();
+  if (!me) return DENIED;
+  const r = await deleteExpense(me.user.id, id);
+  if (!r.ok) return { ok: false, error: "Dépense introuvable." };
+  if (r.receiptKey) await deleteObjectB2(r.receiptKey).catch(() => undefined);
+  revalidatePath("/depenses");
+  return { ok: true };
+}
+
+export async function uploadExpenseReceiptAction(
+  formData: FormData,
+): Promise<{ ok: true; key: string; url: string } | { ok: false; error: string }> {
+  const me = await userWithAccessOrNull();
+  if (!me) return DENIED;
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { ok: false, error: "Aucun fichier reçu." };
+  try {
+    const up = await uploadForUserB2(me.user.id, "expense_receipt", file);
+    if ("error" in up) return { ok: false, error: up.error };
+    const { presignGetObjectB2 } = await import("@/lib/storage/b2");
+    const url = await presignGetObjectB2(up.key, 3600).catch(() => "");
+    return { ok: true, key: up.key, url };
+  } catch (e) {
+    console.error("[dépense] justificatif", e);
+    return { ok: false, error: e instanceof StorageError ? e.message : "L'envoi du justificatif a échoué." };
+  }
+}
+
+// --- Règlements des factures -------------------------------------------------
+
+export async function addPaymentAction(
+  input: PaymentInput,
+): Promise<{ ok: true; remaining: number; status: string } | { ok: false; error: string; errors?: Record<string, string> }> {
+  const me = await userWithAccessOrNull();
+  if (!me) return DENIED;
+  const r = await addDocumentPayment(me.user.id, input);
+  if (!r.ok) return { ok: false, error: r.error, errors: r.errors };
+  revalidatePath("/documents");
+  if (typeof input.documentId === "string") revalidatePath(`/documents/${input.documentId}`);
+  return { ok: true, remaining: r.remaining, status: r.status };
+}
+
+export async function deletePaymentAction(id: string): Promise<{ ok: boolean; error?: string }> {
+  const me = await userWithAccessOrNull();
+  if (!me) return DENIED;
+  const r = await deleteDocumentPayment(me.user.id, id);
+  if (!r.ok) return { ok: false, error: "Règlement introuvable." };
+  if (r.proofKey) await deleteObjectB2(r.proofKey).catch(() => undefined);
+  revalidatePath("/documents");
+  return { ok: true };
+}
+

@@ -1,0 +1,194 @@
+"use client";
+import * as React from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { X, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { GUIDES, type GuideDef } from "./guides";
+import { loadGuideProgressAction, saveGuideProgressAction, type GuideProgressState } from "@/app/(app)/guide/actions";
+
+interface GuideContextValue {
+  open: boolean;
+  setOpen: (v: boolean) => void;
+  activeGuide: GuideDef | null;
+  stepIndex: number;
+  progress: GuideProgressState | null;
+  startGuide: (guideId: string) => void;
+  nextStep: () => void;
+  prevStep: () => void;
+  endGuide: (markComplete?: boolean) => void;
+  refreshProgress: () => Promise<void>;
+}
+
+const GuideCtx = React.createContext<GuideContextValue | null>(null);
+
+export function useGuide() {
+  const ctx = React.useContext(GuideCtx);
+  if (!ctx) throw new Error("useGuide must be used within GuideProvider");
+  return ctx;
+}
+
+export function GuideProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [open, setOpen] = React.useState(false);
+  const [activeGuideId, setActiveGuideId] = React.useState<string | null>(null);
+  const [stepIndex, setStepIndex] = React.useState(0);
+  const [progress, setProgress] = React.useState<GuideProgressState | null>(null);
+
+  const activeGuide = React.useMemo(
+    () => (activeGuideId ? GUIDES.find((g) => g.id === activeGuideId) ?? null : null),
+    [activeGuideId],
+  );
+
+  const refreshProgress = React.useCallback(async () => {
+    const p = await loadGuideProgressAction();
+    setProgress(p);
+  }, []);
+
+  React.useEffect(() => {
+    void refreshProgress();
+  }, [refreshProgress]);
+
+  const startGuide = React.useCallback(
+    async (guideId: string) => {
+      setActiveGuideId(guideId);
+      setStepIndex(0);
+      setOpen(true);
+      await saveGuideProgressAction({ guideId, step: 0, action: "start" });
+      await refreshProgress();
+    },
+    [refreshProgress],
+  );
+
+  const endGuide = React.useCallback(
+    async (markComplete = false) => {
+      if (!activeGuideId) {
+        setOpen(false);
+        return;
+      }
+      await saveGuideProgressAction({
+        guideId: activeGuideId,
+        step: stepIndex,
+        action: markComplete ? "complete" : "ignore",
+      });
+      setActiveGuideId(null);
+      setStepIndex(0);
+      setOpen(false);
+      await refreshProgress();
+    },
+    [activeGuideId, stepIndex, refreshProgress],
+  );
+
+  const nextStep = React.useCallback(async () => {
+    if (!activeGuide) return;
+    const next = stepIndex + 1;
+    if (next >= activeGuide.steps.length) {
+      await endGuide(true);
+      return;
+    }
+    setStepIndex(next);
+    await saveGuideProgressAction({ guideId: activeGuide.id, step: next, action: "step" });
+    await refreshProgress();
+  }, [activeGuide, stepIndex, endGuide, refreshProgress]);
+
+  const prevStep = React.useCallback(async () => {
+    if (!activeGuide) return;
+    const prev = Math.max(0, stepIndex - 1);
+    setStepIndex(prev);
+    await saveGuideProgressAction({ guideId: activeGuide.id, step: prev, action: "step" });
+    await refreshProgress();
+  }, [activeGuide, stepIndex, refreshProgress]);
+
+  // Navigate if step requires href and we're not there
+  React.useEffect(() => {
+    if (!activeGuide) return;
+    const step = activeGuide.steps[stepIndex];
+    if (step?.href && pathname !== step.href && !pathname.startsWith(step.href + "/")) {
+      router.push(step.href);
+    }
+  }, [activeGuide, stepIndex, pathname, router]);
+
+  return (
+    <GuideCtx.Provider
+      value={{ open, setOpen, activeGuide, stepIndex, progress, startGuide, nextStep, prevStep, endGuide, refreshProgress }}
+    >
+      {children}
+      <GuideOverlay />
+    </GuideCtx.Provider>
+  );
+}
+
+function GuideOverlay() {
+  const { open, activeGuide, stepIndex, nextStep, prevStep, endGuide } = useGuide();
+  const [rect, setRect] = React.useState<DOMRect | null>(null);
+
+  const step = activeGuide?.steps[stepIndex];
+
+  React.useEffect(() => {
+    if (!open || !step?.target) {
+      setRect(null);
+      return;
+    }
+    const el = document.querySelector(`[data-guide="${step.target}"]`);
+    if (!el) {
+      setRect(null);
+      return;
+    }
+    const update = () => setRect(el.getBoundingClientRect());
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [open, step?.target, stepIndex]);
+
+  if (!open || !activeGuide || !step) return null;
+
+  return (
+    <div className="fixed inset-0 z-[100]" aria-live="polite">
+      {/* backdrop */}
+      <div className="absolute inset-0 bg-black/45" onClick={() => endGuide(false)} />
+      {/* highlight */}
+      {rect && (
+        <div
+          className="absolute rounded-lg ring-4 ring-primary ring-offset-2 ring-offset-transparent pointer-events-none transition-all"
+          style={{ top: rect.top - 6, left: rect.left - 6, width: rect.width + 12, height: rect.height + 12 }}
+        />
+      )}
+      {/* panel */}
+      <div
+        className={cn(
+          "absolute left-4 right-4 mx-auto max-w-md rounded-xl border bg-card p-4 shadow-xl sm:left-auto sm:right-6 sm:top-24 sm:w-[380px]",
+        )}
+        style={!rect ? { top: "30%" } : undefined}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold text-primary">
+              Étape {stepIndex + 1}/{activeGuide.steps.length}
+            </p>
+            <h3 className="font-display text-lg font-bold">{step.title}</h3>
+          </div>
+          <button type="button" onClick={() => endGuide(false)} aria-label="Fermer" className="rounded-md p-1 hover:bg-secondary">
+            <X className="size-4" />
+          </button>
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">{step.body}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={prevStep} disabled={stepIndex === 0}>
+            <ChevronLeft /> Précédent
+          </Button>
+          <Button type="button" size="sm" onClick={nextStep}>
+            {stepIndex === activeGuide.steps.length - 1 ? "Terminer" : "Suivant"} <ChevronRight />
+          </Button>
+          <button type="button" onClick={() => endGuide(false)} className="ml-auto text-xs text-muted-foreground hover:underline">
+            Mettre en pause
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

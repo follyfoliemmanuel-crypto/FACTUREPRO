@@ -3,36 +3,35 @@
 @tailwind utilities;
 
 /*
- * Identité FACTURE PRO : vert émeraude profond (confiance, argent),
- * ambre chaud (énergie du commerce), fond ivoire légèrement chaud.
+ * FACTURE PRO — identité premium (vert profond, neutres froids, accents sobres)
  */
 @layer base {
   :root {
-    --background: 40 33% 97%;
-    --foreground: 200 25% 12%;
-    --ink: 200 30% 10%;
+    --background: 210 20% 98%;
+    --foreground: 222 30% 12%;
+    --ink: 222 35% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 200 25% 12%;
+    --card-foreground: 222 30% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 200 25% 12%;
-    --primary: 160 82% 24%;
+    --popover-foreground: 222 30% 12%;
+    --primary: 160 70% 22%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 40 25% 92%;
-    --secondary-foreground: 200 25% 14%;
-    --muted: 40 20% 94%;
-    --muted-foreground: 200 10% 38%;
-    --accent: 38 85% 55%;
-    --accent-foreground: 30 60% 12%;
+    --secondary: 210 18% 95%;
+    --secondary-foreground: 222 25% 16%;
+    --muted: 210 16% 96%;
+    --muted-foreground: 215 12% 44%;
+    --accent: 160 55% 30%;
+    --accent-foreground: 0 0% 100%;
     --destructive: 0 72% 46%;
     --destructive-foreground: 0 0% 100%;
-    --success: 152 60% 32%;
+    --success: 152 60% 30%;
     --success-foreground: 0 0% 100%;
-    --warning: 36 92% 45%;
+    --warning: 36 92% 46%;
     --warning-foreground: 30 60% 10%;
-    --border: 40 15% 86%;
-    --input: 40 12% 80%;
-    --ring: 160 82% 28%;
-    --radius: 0.75rem;
+    --border: 214 20% 90%;
+    --input: 214 18% 86%;
+    --ring: 160 70% 26%;
+    --radius: 0.625rem;
   }
 
   * {

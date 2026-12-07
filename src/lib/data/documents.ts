@@ -16,6 +16,7 @@ export interface DocumentInput {
   id?: unknown;
   type?: unknown;
   date?: unknown;
+  dueDate?: unknown;
   clientId?: unknown;
   client?: { name?: unknown; phone?: unknown; neighborhood?: unknown };
   items?: unknown;
@@ -35,10 +36,12 @@ export function parseDocumentInput(input: DocumentInput): DocumentDraft {
       unitPrice: Number(r.unitPrice),
     };
   });
+  const dueRaw = input.dueDate == null ? "" : String(input.dueDate);
   return {
     type: input.type === "facture" ? "facture" : input.type === "devis" ? "devis" : ("?" as DocumentType),
     numero: null,
     date: String(input.date ?? ""),
+    dueDate: /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : null,
     client: {
       name: String(input.client?.name ?? "").trim().slice(0, 121),
       phone: String(input.client?.phone ?? "").trim().slice(0, 30),
@@ -85,6 +88,7 @@ export async function saveDocument(userId: string, input: DocumentInput): Promis
       client: draft.client,
       clientId: ownedClientId,
       issueDate: draft.date,
+      dueDate: draft.dueDate ?? null,
       items,
       discount: totals.discount,
       total: totals.total,
@@ -161,12 +165,23 @@ export async function deleteDocument(userId: string, id: unknown): Promise<boole
 export async function documentStats(userId: string) {
   const [s] = await db
     .select({
-      devis: sql<number>`count(*) filter (where ${documents.type} = 'devis')::int`,
-      factures: sql<number>`count(*) filter (where ${documents.type} = 'facture')::int`,
-      paid: sql<number>`coalesce(sum(${documents.total}) filter (where ${documents.type} = 'facture' and ${documents.status} = 'paye'), 0)::bigint`,
-      unpaid: sql<number>`coalesce(sum(${documents.total}) filter (where ${documents.type} = 'facture' and ${documents.status} in ('brouillon','envoye')), 0)::bigint`,
+      devisTotal: sql<number>`count(*) filter (where ${documents.type} = 'devis')::int`,
+      devisEnvoyes: sql<number>`count(*) filter (where ${documents.type} = 'devis' and ${documents.status} = 'envoye')::int`,
+      devisAcceptes: sql<number>`count(*) filter (where ${documents.type} = 'devis' and ${documents.status} = 'accepte')::int`,
+      facturesTotal: sql<number>`count(*) filter (where ${documents.type} = 'facture')::int`,
+      facturesPayees: sql<number>`count(*) filter (where ${documents.type} = 'facture' and ${documents.status} = 'paye')::int`,
+      paidAmount: sql<number>`coalesce(sum(${documents.total}) filter (where ${documents.type} = 'facture' and ${documents.status} = 'paye'), 0)::bigint`,
+      unpaidAmount: sql<number>`coalesce(sum(${documents.total}) filter (where ${documents.type} = 'facture' and ${documents.status} in ('brouillon','envoye')), 0)::bigint`,
     })
     .from(documents)
     .where(eq(documents.userId, userId));
-  return { devis: s.devis, factures: s.factures, paid: Number(s.paid), unpaid: Number(s.unpaid) };
+  return {
+    devisTotal: s.devisTotal,
+    devisEnvoyes: s.devisEnvoyes,
+    devisAcceptes: s.devisAcceptes,
+    facturesTotal: s.facturesTotal,
+    facturesPayees: s.facturesPayees,
+    paidAmount: Number(s.paidAmount),
+    unpaidAmount: Number(s.unpaidAmount),
+  };
 }

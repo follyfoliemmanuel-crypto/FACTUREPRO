@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   bigserial,
+  boolean,
   check,
   date,
   index,
@@ -41,8 +42,7 @@ export const profiles = fp.table(
     floozNumber: text("flooz_number").notNull().default(""),
     tmoneyNumber: text("tmoney_number").notNull().default(""),
     slogan: text("slogan").notNull().default(""),
-    logoPublicId: text("logo_public_id"),
-    logoVersion: integer("logo_version"),
+    logoKey: text("logo_key"),
     brand: jsonb("brand").$type<BrandSettings | null>(),
     nextDevisNumber: integer("next_devis_number").notNull().default(1),
     nextFactureNumber: integer("next_facture_number").notNull().default(1),
@@ -83,6 +83,7 @@ export const documents = fp.table(
     clientId: uuid("client_id").references(() => clients.id, { onDelete: "set null" }),
     client: jsonb("client").$type<DocumentClient>().notNull(),
     issueDate: date("issue_date").notNull(),
+    dueDate: date("due_date"),
     items: jsonb("items").$type<LineItem[]>().notNull(),
     discount: integer("discount").notNull().default(0),
     /** Recalculé par le serveur à chaque enregistrement (jamais repris du navigateur). */
@@ -142,6 +143,108 @@ export const activationCodes = fp.table(
   ],
 );
 
+export const EXPENSE_CATEGORIES = [
+  "achat",
+  "transport",
+  "salaire",
+  "loyer",
+  "energie",
+  "communication",
+  "impots",
+  "autre",
+] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export const expenses = fp.table(
+  "expenses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    category: text("category", { enum: EXPENSE_CATEGORIES }).notNull().default("autre"),
+    amount: integer("amount").notNull(),
+    spentAt: date("spent_at").notNull().default(sql`current_date`),
+    note: text("note").notNull().default(""),
+    receiptKey: text("receipt_key"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("expenses_user_date_idx").on(t.userId, t.spentAt)],
+);
+
+export const PAYMENT_METHODS = ["espece", "flooz", "tmoney", "virement", "cheque", "autre"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const documentPayments = fp.table(
+  "document_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    documentId: uuid("document_id").notNull().references(() => documents.id, { onDelete: "cascade" }),
+    amount: integer("amount").notNull(),
+    method: text("method", { enum: PAYMENT_METHODS }).notNull().default("espece"),
+    paidAt: date("paid_at").notNull().default(sql`current_date`),
+    reference: text("reference").notNull().default(""),
+    note: text("note").notNull().default(""),
+    proofKey: text("proof_key"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("document_payments_doc_idx").on(t.documentId, t.paidAt),
+    index("document_payments_user_idx").on(t.userId, t.paidAt),
+  ],
+);
+
+export const aiConversations = fp.table(
+  "ai_conversations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    scope: text("scope", { enum: ["business", "admin"] }).notNull().default("business"),
+    title: text("title").notNull().default("Nouvelle conversation"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("ai_conversations_user_idx").on(t.userId, t.scope, t.updatedAt)],
+);
+
+export const aiMessages = fp.table(
+  "ai_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    conversationId: uuid("conversation_id").notNull().references(() => aiConversations.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["user", "assistant"] }).notNull(),
+    content: text("content").notNull(),
+    model: text("model"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("ai_messages_conversation_idx").on(t.conversationId, t.createdAt)],
+);
+
+export const aiUsage = fp.table(
+  "ai_usage",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    userId: text("user_id"),
+    scope: text("scope", { enum: ["business", "admin", "document"] }).notNull().default("business"),
+    model: text("model").notNull().default(""),
+    ok: boolean("ok").notNull().default(true),
+    fallbackUsed: boolean("fallback_used").notNull().default(false),
+    promptTokens: integer("prompt_tokens").notNull().default(0),
+    completionTokens: integer("completion_tokens").notNull().default(0),
+    latencyMs: integer("latency_ms").notNull().default(0),
+    errorCode: text("error_code"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("ai_usage_user_time_idx").on(t.userId, t.createdAt), index("ai_usage_time_idx").on(t.createdAt)],
+);
+
+export const appSettings = fp.table("app_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").$type<Record<string, unknown>>().notNull().default({}),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
 export const auditLog = fp.table(
   "audit_log",
   {
@@ -154,3 +257,13 @@ export const auditLog = fp.table(
   },
   (t) => [index("audit_log_created_idx").on(t.createdAt), index("audit_log_action_idx").on(t.action, t.actorId, t.createdAt)],
 );
+
+export const guideProgress = fp.table("guide_progress", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  startedAt: jsonb("started_at").$type<string[]>().notNull().default([]),
+  completedAt: jsonb("completed_at").$type<string[]>().notNull().default([]),
+  ignoredAt: jsonb("ignored_at").$type<string[]>().notNull().default([]),
+  lastGuide: text("last_guide"),
+  lastStep: integer("last_step").notNull().default(0),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});

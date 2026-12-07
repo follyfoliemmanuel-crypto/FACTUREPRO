@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { LineItemsEditor, type LineInput } from "./line-items-editor";
+import { AiDraftPanel } from "./ai-draft";
 import { WhatsAppDialog } from "./whatsapp-dialog";
 import { PdfCanvas } from "@/pdf/pdf-canvas";
 import { usePdfBlob } from "@/pdf/use-pdf-blob";
@@ -34,6 +35,7 @@ export interface ExistingDocument {
   numero: string;
   type: DocumentType;
   date: string;
+  dueDate?: string | null;
   clientId: string | null;
   client: { name: string; phone: string; neighborhood: string };
   items: LineItem[];
@@ -72,6 +74,7 @@ export function DocumentEditor({
   const [numero, setNumero] = React.useState<string | null>(existing?.numero ?? null);
   const [type, setType] = React.useState<DocumentType>(existing?.type ?? initialType);
   const [date, setDate] = React.useState(existing?.date ?? todayIso());
+  const [dueDate, setDueDate] = React.useState(existing?.dueDate ?? "");
   const [clientId, setClientId] = React.useState<string | null>(existing?.clientId ?? null);
   const [client, setClient] = React.useState(existing?.client ?? { name: "", phone: "", neighborhood: "" });
   const [lines, setLines] = React.useState<LineInput[]>(() =>
@@ -106,8 +109,8 @@ export function DocumentEditor({
   const discount = parseAmountInput(discountInput);
 
   const draft: DocumentDraft = React.useMemo(
-    () => ({ type, numero, date, client, items, discount: Number.isNaN(discount) ? -1 : discount, notes }),
-    [type, numero, date, client, items, discount, notes],
+    () => ({ type, numero, date, dueDate: dueDate || null, client, items, discount: Number.isNaN(discount) ? -1 : discount, notes }),
+    [type, numero, date, dueDate, client, items, discount, notes],
   );
   const totals = React.useMemo(() => computeTotals(items, Number.isNaN(discount) ? 0 : discount), [items, discount]);
   const lineTotals = React.useMemo(() => new Map(totals.lines.map((l) => [l.id, l.total])), [totals]);
@@ -211,6 +214,7 @@ export function DocumentEditor({
         id: docId ?? undefined,
         type,
         date,
+        dueDate: dueDate || null,
         clientId,
         client,
         items: meaningfulItems(items),
@@ -240,6 +244,31 @@ export function DocumentEditor({
     const c = clients.find((x) => x.id === id);
     setClientId(c?.id ?? null);
     if (c) setClient({ name: c.name, phone: c.phone, neighborhood: c.neighborhood });
+  };
+
+  /** Applique une proposition IA au brouillon local : l'utilisateur garde la main. */
+  const applySuggestion = (s: import("@/lib/ai/types").DocumentSuggestion) => {
+    if (s.items.length > 0) {
+      setLines(
+        s.items.map((it) => ({
+          id: uid(),
+          description: it.description,
+          qty: String(it.quantity).replace(".", ","),
+          price: String(it.unitPrice),
+        })),
+      );
+    }
+    setClient((c) => {
+      const name = s.client.name || c.name;
+      if (name !== c.name) setClientId(null);
+      return {
+        name,
+        phone: s.client.phone || c.phone,
+        neighborhood: s.client.neighborhood || c.neighborhood,
+      };
+    });
+    if (s.discount > 0) setDiscountInput(String(s.discount));
+    if (s.notes) setNotes(s.notes);
   };
 
   const openWhatsApp = () => {
@@ -322,6 +351,8 @@ export function DocumentEditor({
             </div>
           )}
 
+          {!docId && <AiDraftPanel type={type} onApply={applySuggestion} />}
+
           <Card>
             <CardHeader className="pb-3">
               <CardTitle>Client</CardTitle>
@@ -379,6 +410,11 @@ export function DocumentEditor({
               <Field label="Date" htmlFor="doc-date" error={visibleErrors.date}>
                 <Input id="doc-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
               </Field>
+              {type === "facture" && (
+                <Field label="Date d'échéance" htmlFor="doc-due" optional>
+                  <Input id="doc-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                </Field>
+              )}
               <div className="flex flex-col gap-1.5">
                 <span className="text-[13px] font-semibold text-foreground/80">Numéro</span>
                 <p className="flex h-11 items-center rounded-lg border border-dashed px-3 text-sm text-muted-foreground">

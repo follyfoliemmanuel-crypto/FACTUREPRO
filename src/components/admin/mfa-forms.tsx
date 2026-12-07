@@ -4,6 +4,7 @@ import { useFormStatus } from "react-dom";
 import { QrCode, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { beginMfaSetup, verifyMfaCode, type MfaSetup, type VerifyState } from "@/app/admin/securite/actions";
 
 function Submit({ children }: { children: React.ReactNode }) {
@@ -54,7 +55,7 @@ export function MfaSetupFlow({ needsPassword }: { needsPassword: boolean }) {
             <label htmlFor="password" className="text-sm font-semibold">
               Votre mot de passe
             </label>
-            <Input id="password" name="password" type="password" autoComplete="current-password" required />
+            <PasswordInput id="password" name="password" autoComplete="current-password" required />
           </div>
         )}
         {setup.error && <p role="alert" className="text-sm text-destructive">{setup.error}</p>}

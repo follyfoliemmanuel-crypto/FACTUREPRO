@@ -72,6 +72,21 @@ function makeStyles(t: DocumentTheme) {
     metaLine: { fontSize: 9, marginTop: 2 },
     draftTag: { fontSize: 8, marginTop: 4, paddingVertical: 2, paddingHorizontal: 6, borderWidth: 0.75, borderRadius: 3 },
     minimalHeader: { alignItems: "center", marginBottom: 8 },
+    splitBox: {
+      backgroundColor: p.primaryFill,
+      borderRadius: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      alignItems: "flex-end",
+    },
+    stampBox: {
+      borderWidth: 1.5,
+      borderColor: p.primaryText,
+      borderRadius: 2,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      alignItems: "flex-end",
+    },
     hairline: { height: 0.5, backgroundColor: t.table.headerBorder, marginVertical: 14 },
     // --- Encadrés
     boxes: { flexDirection: "row", marginTop: t.sectionGap, marginBottom: t.sectionGap },
@@ -156,6 +171,7 @@ export function DocumentPdf({ draft, company, theme, totals }: DocumentPdfProps)
         <Text style={[s.draftTag, { color, borderColor: color }]}>BROUILLON · numéro attribué à l&apos;enregistrement</Text>
       )}
       <Text style={[s.metaLine, { color }]}>Date : {formatDateLong(draft.date)}</Text>
+      {draft.dueDate ? <Text style={[s.metaLine, { color }]}>Échéance : {formatDateLong(draft.dueDate)}</Text> : null}
     </View>
   );
 
@@ -211,6 +227,62 @@ export function DocumentPdf({ draft, company, theme, totals }: DocumentPdfProps)
               <View style={s.titleBlock}>
                 <Text style={s.title}>{titleText}</Text>
                 <Meta color={p.text} />
+              </View>
+            </View>
+            {theme.accentBar && <View style={s.accentBar} />}
+          </>
+        )}
+
+        {theme.header === "split" && (
+          <>
+            <View style={s.headerRow}>
+              <View style={s.companyBlock}>
+                {company.logoUrl && (
+                  <View style={{ marginRight: 12 }}>
+                    <Logo />
+                  </View>
+                )}
+                <View>
+                  <Text style={[s.companyName, { color: p.text }]}>{companyName}</Text>
+                  {company.slogan ? <Text style={[s.slogan, { color: p.textMuted }]}>{company.slogan}</Text> : null}
+                  {contactParts.map((c) => (
+                    <Text key={c} style={[s.contact, { color: p.textMuted }]}>
+                      {c}
+                    </Text>
+                  ))}
+                </View>
+              </View>
+              <View style={s.splitBox}>
+                <Text style={[s.title, { color: p.onPrimary }]}>{titleText}</Text>
+                <Meta color={p.onPrimary} />
+              </View>
+            </View>
+            {theme.accentBar && <View style={s.accentBar} />}
+          </>
+        )}
+
+        {theme.header === "stamp" && (
+          <>
+            <View style={s.headerRow}>
+              <View style={s.companyBlock}>
+                {company.logoUrl && (
+                  <View style={{ marginRight: 12 }}>
+                    <Logo />
+                  </View>
+                )}
+                <View>
+                  <Text style={[s.companyName, { color: p.text }]}>{companyName}</Text>
+                  {company.slogan ? <Text style={[s.slogan, { color: p.textMuted }]}>{company.slogan}</Text> : null}
+                  {contactParts.map((c) => (
+                    <Text key={c} style={[s.contact, { color: p.textMuted }]}>
+                      {c}
+                    </Text>
+                  ))}
+                </View>
+              </View>
+              <View style={s.stampBox}>
+                <Text style={s.title}>{titleText}</Text>
+                <Meta color={p.textMuted} />
               </View>
             </View>
             {theme.accentBar && <View style={s.accentBar} />}

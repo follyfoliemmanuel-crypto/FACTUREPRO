@@ -1,4 +1,14 @@
-export type DocumentStyleId = "classique" | "moderne" | "elegant";
+export type DocumentStyleId =
+  | "classique"
+  | "moderne"
+  | "elegant"
+  | "compact"
+  | "audace"
+  | "editorial"
+  | "contraste"
+  | "douceur"
+  | "cadre"
+  | "signature";
 export type BrandMode = "auto" | "custom";
 export type BackgroundKind = "transparent" | "white" | "solid" | "none";
 
@@ -71,7 +81,7 @@ export interface DocumentTheme {
   description: string;
   palette: BrandPalette;
   fonts: { heading: string; headingBold: string; body: string; bodyBold: string };
-  header: "structured" | "band" | "minimal";
+  header: "structured" | "band" | "minimal" | "split" | "stamp";
   title: { color: string; size: number; letterSpacing: number; uppercase: boolean };
   accentBar: { color: string; height: number } | null;
   table: {

@@ -15,6 +15,7 @@ export const metadata: Metadata = {
   description:
     "Créez des devis et factures professionnels en FCFA et envoyez-les sur WhatsApp. Pour les artisans, commerçants et prestataires du Togo.",
   applicationName: "FACTURE PRO",
+  icons: { icon: "/logo.png", apple: "/logo.png" },
 };
 
 export const viewport: Viewport = {

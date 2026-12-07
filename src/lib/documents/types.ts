@@ -22,6 +22,7 @@ export interface DocumentDraft {
   /** Numéro attribué par le serveur à l'enregistrement. null = pas encore enregistré. */
   numero: string | null;
   date: string; // YYYY-MM-DD
+  dueDate?: string | null; // YYYY-MM-DD (factures)
   client: DocumentClient;
   items: LineItem[];
   /** Remise en FCFA (entier). */

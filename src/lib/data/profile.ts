@@ -3,9 +3,9 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { profiles } from "@/db/schema";
 import { defaultBrandSettings, parseBrandSettings, type BrandSettings } from "@/lib/brand";
-import { deliveryUrl } from "@/lib/cloudinary/rules";
 import { sanitizeCompany, validateCompany, type CompanyErrors } from "@/lib/company";
 import type { CompanyInfo } from "@/lib/documents/types";
+import { presignGetObjectB2 } from "@/lib/storage/b2";
 
 export type Profile = typeof profiles.$inferSelect;
 
@@ -24,13 +24,18 @@ export function hasAccess(p: Pick<Profile, "role" | "status" | "subscriptionEnds
 }
 
 /** Informations entreprise telles qu'affichées sur les documents. */
-export function companyOf(p: Profile, cloudName = process.env.CLOUDINARY_CLOUD_NAME): CompanyInfo {
-  const logo = p.logoPublicId && cloudName
-    ? {
-        logoUrl: deliveryUrl(cloudName, p.logoPublicId, p.logoVersion, "logoPdf"),
-        logoThumbUrl: deliveryUrl(cloudName, p.logoPublicId, p.logoVersion, "logoDisplay"),
-      }
-    : { logoUrl: null, logoThumbUrl: null };
+export async function companyOf(p: Profile): Promise<CompanyInfo> {
+  let logoUrl: string | null = null;
+  let logoThumbUrl: string | null = null;
+  if (p.logoKey) {
+    try {
+      // Use same presigned URL for both; expiry 1h is fine for short sessions
+      logoUrl = await presignGetObjectB2(p.logoKey, 3600);
+      logoThumbUrl = logoUrl;
+    } catch (e) {
+      console.error("[logo] presign failed", e);
+    }
+  }
   return {
     name: p.companyName,
     phone: p.phone,
@@ -39,7 +44,8 @@ export function companyOf(p: Profile, cloudName = process.env.CLOUDINARY_CLOUD_N
     floozNumber: p.floozNumber,
     tmoneyNumber: p.tmoneyNumber,
     slogan: p.slogan,
-    ...logo,
+    logoUrl,
+    logoThumbUrl,
   };
 }
 
@@ -76,18 +82,18 @@ export async function saveBrand(userId: string, raw: unknown): Promise<void> {
   await db.update(profiles).set({ brand, updatedAt: sql`now()` }).where(eq(profiles.userId, userId));
 }
 
-/** Enregistre le nouveau logo ; renvoie l'ancien public_id (à supprimer ensuite chez Cloudinary). */
-export async function setLogo(userId: string, publicId: string | null, version: number | null): Promise<string | null> {
+/** Enregistre la nouvelle clé logo ; renvoie l'ancienne clé (à supprimer ensuite sur B2). */
+export async function setLogo(userId: string, logoKey: string | null): Promise<string | null> {
   return db.transaction(async (tx) => {
     const [old] = await tx
-      .select({ id: profiles.logoPublicId })
+      .select({ key: profiles.logoKey })
       .from(profiles)
       .where(eq(profiles.userId, userId))
       .for("update");
     await tx
       .update(profiles)
-      .set({ logoPublicId: publicId, logoVersion: version, updatedAt: sql`now()` })
+      .set({ logoKey, updatedAt: sql`now()` })
       .where(eq(profiles.userId, userId));
-    return old?.id && old.id !== publicId ? old.id : null;
+    return old?.key && old.key !== logoKey ? old.key : null;
   });
 }

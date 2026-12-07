@@ -3,12 +3,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
+  Cpu,
   KeyRound,
   LayoutDashboard,
   LogOut,
   Receipt,
   ScrollText,
+  Settings,
   ShieldCheck,
+  Sparkles,
   Users,
 } from "lucide-react";
 import { BrandMark } from "@/components/layout/brand-mark";
@@ -17,10 +20,13 @@ import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/admin", label: "Tableau de bord", short: "Accueil", icon: LayoutDashboard, exact: true },
+  { href: "/admin/assistant", label: "Assistant IA", short: "Assistant", icon: Sparkles },
+  { href: "/admin/ia", label: "Réglages IA", short: "IA", icon: Cpu },
   { href: "/admin/paiements", label: "Paiements", short: "Paiements", icon: Receipt },
   { href: "/admin/utilisateurs", label: "Utilisateurs", short: "Comptes", icon: Users },
   { href: "/admin/codes", label: "Codes d'activation", short: "Codes", icon: KeyRound },
   { href: "/admin/journal", label: "Journal", short: "Journal", icon: ScrollText },
+  { href: "/admin/parametres", label: "Paramètres", short: "Paramètres", icon: Settings },
 ];
 
 const active = (path: string, href: string, exact?: boolean) =>

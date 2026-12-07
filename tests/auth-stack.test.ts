@@ -6,18 +6,21 @@ import { appBaseUrl } from "../src/lib/auth/base-url";
 import { authErrorInfo, isCredentialError } from "../src/lib/security/request-info";
 
 describe("API Better Auth : liste blanche HTTP", () => {
-  it("ouvre uniquement session, Google, déconnexion et lien e-mail de réinitialisation", () => {
+  it("ouvre session, connexion/inscription e-mail, Google, déconnexion et réinitialisation", () => {
     assert.equal(isOpenAuthEndpoint("GET", "/api/auth/get-session"), true);
+    assert.equal(isOpenAuthEndpoint("POST", "/api/auth/sign-in/email"), true);
+    assert.equal(isOpenAuthEndpoint("POST", "/api/auth/sign-up/email"), true);
+    assert.equal(isOpenAuthEndpoint("POST", "/api/auth/request-password-reset"), true);
+    assert.equal(isOpenAuthEndpoint("POST", "/api/auth/reset-password"), true);
     assert.equal(isOpenAuthEndpoint("POST", "/api/auth/sign-in/social"), true);
     assert.equal(isOpenAuthEndpoint("GET", "/api/auth/callback/google"), true);
     assert.equal(isOpenAuthEndpoint("POST", "/api/auth/sign-out"), true);
     assert.equal(isOpenAuthEndpoint("GET", "/api/auth/reset-password/AbCdEf123456789"), true);
   });
 
-  it("ferme mot de passe, inscription, réinitialisation et 2FA (actions serveur obligatoires)", () => {
+  it("ferme changement de mot de passe/e-mail, sessions, suppression et 2FA (actions serveur obligatoires)", () => {
     for (const [m, p] of [
-      ["POST", "sign-in/email"], ["POST", "sign-up/email"], ["POST", "request-password-reset"],
-      ["POST", "reset-password"], ["POST", "change-password"], ["POST", "change-email"],
+      ["POST", "change-password"], ["POST", "change-email"],
       ["POST", "update-user"], ["POST", "delete-user"], ["POST", "two-factor/enable"],
       ["POST", "two-factor/disable"], ["POST", "two-factor/verify-totp"], ["POST", "two-factor/verify-backup-code"],
       ["GET", "list-sessions"], ["POST", "revoke-sessions"], ["GET", "sign-in/social"], ["POST", "get-session"],

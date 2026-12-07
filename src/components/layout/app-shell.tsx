@@ -2,16 +2,21 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   CreditCard,
   FileText,
+  HelpCircle,
   Home,
   LayoutDashboard,
   Palette,
   LogOut,
   Plus,
+  Settings,
   ShieldCheck,
+  Sparkles,
   Store,
   Users,
+  Wallet,
 } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 import { cn } from "@/lib/utils";
@@ -20,11 +25,16 @@ import { buttonVariants } from "@/components/ui/button";
 
 const NAV = [
   { href: "/tableau-de-bord", label: "Tableau de bord", short: "Accueil", icon: LayoutDashboard, mobileIcon: Home },
+  { href: "/assistant", label: "Assistant IA", short: "Assistant", icon: Sparkles, mobileIcon: Sparkles },
   { href: "/documents", label: "Documents", short: "Documents", icon: FileText },
   { href: "/clients", label: "Clients", short: "Clients", icon: Users },
+  { href: "/depenses", label: "Dépenses", short: "Dépenses", icon: Wallet },
+  { href: "/rapports", label: "Rapports", short: "Rapports", icon: BarChart3 },
   { href: "/entreprise", label: "Mon entreprise", short: "Entreprise", icon: Store, exact: true },
   { href: "/entreprise/design", label: "Design des documents", short: "Design", icon: Palette },
   { href: "/abonnement", label: "Abonnement", short: "Abonnement", icon: CreditCard },
+  { href: "/parametres", label: "Paramètres", short: "Paramètres", icon: Settings },
+  { href: "/aide", label: "Aide & assistance", short: "Aide", icon: HelpCircle },
 ];
 
 function isActive(pathname: string, href: string, exact?: boolean) {
@@ -48,16 +58,16 @@ export function AppShell({
   locked?: boolean;
 }) {
   const pathname = usePathname();
-  const mobileNav = [NAV[0], NAV[1], null, NAV[2], NAV[3]];
+  const mobileNav = [NAV[0], NAV[2], null, NAV[3], NAV[1]];
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
       {/* Barre latérale (ordinateur / tablette paysage) */}
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-card/60 px-3 py-5 backdrop-blur lg:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-border/70 bg-card/80 px-3 py-6 backdrop-blur lg:flex">
         <Link href="/tableau-de-bord" className="px-2">
           <BrandMark />
         </Link>
-        <Link href="/documents/nouveau" className={cn(buttonVariants({ size: "lg" }), "mx-1 mt-6")}>
+        <Link href="/documents/nouveau" data-guide="create-document-btn" className={cn(buttonVariants({ size: "lg" }), "mx-1 mt-6")}>
           <Plus /> Nouveau document
         </Link>
         <nav className="mt-6 flex flex-col gap-1" aria-label="Navigation principale">
@@ -68,9 +78,10 @@ export function AppShell({
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
+                data-guide={item.href === "/tableau-de-bord" ? "nav-dashboard" : undefined}
                 className={cn(
                   "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
-                  active ? "bg-primary/10 text-primary" : "text-foreground/70 hover:bg-secondary hover:text-foreground",
+                  active ? "bg-primary/[0.08] text-primary" : "text-foreground/70 hover:bg-secondary/70 hover:text-foreground",
                 )}
               >
                 <item.icon className="size-[18px]" />
@@ -92,6 +103,11 @@ export function AppShell({
             <p className="truncate text-xs text-muted-foreground" title={account.email}>
               {account.email}
             </p>
+            {account.isAdmin && (
+              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                <ShieldCheck className="size-3" /> Administrateur
+              </span>
+            )}
             <form action={signOut}>
               <button type="submit" className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-primary">
                 <LogOut className="size-4" /> Se déconnecter
@@ -103,7 +119,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-col">
         {/* En-tête mobile */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/85 px-4 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border/70 bg-background/95 px-4 backdrop-blur lg:hidden">
           <Link href="/tableau-de-bord" aria-label="Accueil FACTURE PRO">
             <BrandMark />
           </Link>
@@ -113,6 +129,13 @@ export function AppShell({
                 <ShieldCheck className="size-5" />
               </Link>
             )}
+            <Link
+              href="/parametres"
+              className={cn(buttonVariants({ variant: "ghost", size: "icon" }))}
+              aria-label="Paramètres"
+            >
+              <Settings className="size-5" />
+            </Link>
             <Link
               href="/entreprise/design"
               className={cn(buttonVariants({ variant: "ghost", size: "icon" }))}
@@ -138,7 +161,7 @@ export function AppShell({
         {/* Barre de navigation basse (smartphones) */}
         <nav
           aria-label="Navigation mobile"
-          className="safe-bottom fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-card/95 px-1 pt-1.5 backdrop-blur lg:hidden"
+          className="safe-bottom fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border/70 bg-card/98 px-1 pt-1.5 backdrop-blur lg:hidden"
         >
           {mobileNav.map((item, i) => {
             if (!item) {
@@ -147,6 +170,7 @@ export function AppShell({
                   <Link
                     href="/documents/nouveau"
                     aria-label="Créer un devis ou une facture"
+                    data-guide="create-document-btn"
                     className="-mt-6 flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lift ring-4 ring-background transition-transform active:scale-95"
                   >
                     <Plus className="size-7" />
@@ -161,6 +185,7 @@ export function AppShell({
                 key={`${item.href}-${i}`}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
+                data-guide={item.href === "/tableau-de-bord" ? "nav-dashboard" : undefined}
                 className={cn(
                   "flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-semibold",
                   active ? "text-primary" : "text-muted-foreground",

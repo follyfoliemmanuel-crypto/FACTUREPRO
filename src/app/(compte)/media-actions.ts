@@ -1,48 +1,45 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/auth/guards";
-import { logoRef, removeMedia, storeMedia, type LogoRef } from "@/lib/media/service";
+import { requireUser } from "@/lib/auth/session";
+import { uploadForUserB2, deleteObjectB2, StorageError } from "@/lib/storage/b2";
 
 /**
- * Actions fichiers de l'utilisateur connecté. L'identité vient de la session
- * vérifiée côté serveur : le navigateur n'envoie jamais d'identifiant ni de chemin.
+ * Actions photos de l'entreprise. Stockage Backblaze B2 privé, isolation par
+ * entreprise dans le chemin (`tenants/{userId}/photos/...`).
+ *
+ * Les photos ne sont pas encore exposées dans l'interface : la fonction reste
+ * disponible côté serveur sans dépendre d'un service retiré.
  */
-export interface LogoResult {
+export interface UploadedPhoto {
   ok: boolean;
   error?: string;
-  logo?: LogoRef;
+  key?: string;
 }
 
-export async function uploadLogoAction(formData: FormData): Promise<LogoResult> {
+export async function uploadPhotoAction(formData: FormData): Promise<UploadedPhoto> {
   const { user } = await requireUser("/entreprise");
   const file = formData.get("file");
   if (!(file instanceof File)) return { ok: false, error: "Aucun fichier reçu." };
-  const r = await storeMedia({ userId: user.id }, "logo", file);
-  if (!r.ok) return { ok: false, error: r.error };
-  revalidatePath("/", "layout");
-  return { ok: true, logo: logoRef(r.asset.publicId, r.asset.version) };
+  try {
+    const up = await uploadForUserB2(user.id, "photo", file);
+    if ("error" in up) return { ok: false, error: up.error };
+    revalidatePath("/entreprise");
+    return { ok: true, key: up.key };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof StorageError ? e.message : "L'envoi de la photo a échoué.",
+    };
+  }
 }
 
-export async function removeLogoAction(): Promise<{ ok: boolean; error?: string }> {
+export async function removePhotoAction(key: string): Promise<{ ok: boolean; error?: string }> {
   const { user } = await requireUser("/entreprise");
-  const r = await removeMedia({ userId: user.id }, "logo");
-  if (r.ok) revalidatePath("/", "layout");
-  return r.ok ? { ok: true } : { ok: false, error: r.error };
-}
-
-export async function uploadPhotoAction(formData: FormData): Promise<{ ok: boolean; error?: string }> {
-  const { user } = await requireUser("/entreprise");
-  const file = formData.get("file");
-  if (!(file instanceof File)) return { ok: false, error: "Aucun fichier reçu." };
-  const r = await storeMedia({ userId: user.id }, "photo", file);
-  if (r.ok) revalidatePath("/entreprise");
-  return r.ok ? { ok: true } : { ok: false, error: r.error };
-}
-
-export async function removePhotoAction(mediaId: string): Promise<{ ok: boolean; error?: string }> {
-  const { user } = await requireUser("/entreprise");
-  if (!/^[0-9a-f-]{36}$/i.test(mediaId)) return { ok: false, error: "Photo invalide." };
-  const r = await removeMedia({ userId: user.id }, "photo", mediaId);
-  if (r.ok) revalidatePath("/entreprise");
-  return r.ok ? { ok: true } : { ok: false, error: r.error };
+  // Un utilisateur ne peut supprimer que ses propres objets.
+  if (typeof key !== "string" || !key.startsWith(`tenants/${user.id}/photos/`)) {
+    return { ok: false, error: "Photo invalide." };
+  }
+  await deleteObjectB2(key);
+  revalidatePath("/entreprise");
+  return { ok: true };
 }
