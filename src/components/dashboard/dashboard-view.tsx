@@ -72,14 +72,14 @@ export function DashboardView({ stats }: { stats: DashboardStats }) {
         </h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
-            { label: "Factures payées", value: formatFCFA(stats.paidAmount) },
-            { label: "Reste à encaisser", value: formatFCFA(stats.unpaidAmount) },
-            { label: "Devis (total)", value: String(stats.devisTotal) },
-            { label: "Factures (total)", value: String(stats.facturesTotal) },
+            { label: "Factures payées", value: formatFCFA(stats.paidAmount), tone: "success" as const },
+            { label: "Reste à encaisser", value: formatFCFA(stats.unpaidAmount), tone: "warning" as const },
+            { label: "Devis (total)", value: String(stats.devisTotal), tone: "default" as const },
+            { label: "Factures (total)", value: String(stats.facturesTotal), tone: "default" as const },
           ].map((t) => (
-            <div key={t.label} className="rounded-xl border bg-card p-4">
-              <p className="text-xs font-medium text-muted-foreground">{t.label}</p>
-              <p className="tabular mt-1 font-display text-xl font-extrabold sm:text-2xl">{t.value}</p>
+            <div key={t.label} className="rounded-xl border border-border/70 bg-card p-4 shadow-card">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t.label}</p>
+              <p className="tabular mt-2 font-display text-xl font-extrabold tracking-tight sm:text-2xl">{t.value}</p>
             </div>
           ))}
         </div>
