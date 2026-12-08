@@ -87,7 +87,7 @@ export function LineItemsEditor({ lines, lineTotals, errors, onChange, onAdd, on
                       </Label>
                       <Input
                         id={`details-${line.id}`}
-                        maxLength={300}
+                        maxLength={1000}
                         className="mt-1"
                         value={line.details ?? ""}
                         onChange={(ev) => onChange(line.id, { details: ev.target.value })}
