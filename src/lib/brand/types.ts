@@ -8,7 +8,9 @@ export type DocumentStyleId =
   | "contraste"
   | "douceur"
   | "cadre"
-  | "signature";
+  | "signature"
+  | "minimaliste"
+  | "corporate";
 export type BrandMode = "auto" | "custom";
 export type BackgroundKind = "transparent" | "white" | "solid" | "none";
 
@@ -64,6 +66,9 @@ export interface ManualColors {
   accent?: string;
   total?: string;
   background?: string;
+  title?: string;
+  table?: string;
+  border?: string;
 }
 
 export interface ContrastCheck {

@@ -7,9 +7,14 @@ export interface DocumentCustomization {
   showLogo: boolean;
   logoSize: number; // max width in pt
   logoPosition: LogoPosition;
+  companyPosition: "left" | "right";
   showCompany: boolean;
   showClient: boolean;
   showDocumentInfo: boolean;
+  clientPosition: "left" | "right" | "full";
+  documentInfoPosition: "left" | "right";
+  totalsPosition: "left" | "center" | "right";
+  itemsTable: "simple" | "striped" | "bordered";
   fontFamily: FontFamilyId;
   bodyFontSize: number;
   titleSize: number;
@@ -35,6 +40,7 @@ export interface DocumentCustomization {
     total: boolean;
     paymentTerms: boolean;
     signature: boolean;
+    stamp: boolean;
     footer: boolean;
     reference: boolean;
     description: boolean;
@@ -53,9 +59,14 @@ export const DEFAULT_DOCUMENT_CUSTOMIZATION: DocumentCustomization = {
   showLogo: true,
   logoSize: 90,
   logoPosition: "left",
+  companyPosition: "left",
   showCompany: true,
   showClient: true,
   showDocumentInfo: true,
+  clientPosition: "full",
+  documentInfoPosition: "right",
+  totalsPosition: "right",
+  itemsTable: "simple",
   fontFamily: "Helvetica",
   bodyFontSize: 9.5,
   titleSize: 20,
@@ -89,6 +100,7 @@ export const DEFAULT_DOCUMENT_CUSTOMIZATION: DocumentCustomization = {
     total: true,
     paymentTerms: false,
     signature: false,
+    stamp: false,
     footer: true,
   },
   sectionOrder: ["paymentMobile", "payment", "notes", "paymentTerms", "signature", "custom"],
@@ -119,9 +131,14 @@ export function parseDocumentCustomization(raw: unknown): DocumentCustomization 
     showLogo: r.showLogo !== false,
     logoSize: clamp(r.logoSize, 32, 140, d.logoSize),
     logoPosition: r.logoPosition === "center" || r.logoPosition === "right" ? r.logoPosition : "left",
+    companyPosition: r.companyPosition === "right" ? "right" : "left",
     showCompany: r.showCompany !== false,
     showClient: r.showClient !== false,
     showDocumentInfo: r.showDocumentInfo !== false,
+    clientPosition: r.clientPosition === "left" || r.clientPosition === "right" ? r.clientPosition : "full",
+    documentInfoPosition: r.documentInfoPosition === "left" ? "left" : "right",
+    totalsPosition: r.totalsPosition === "left" || r.totalsPosition === "center" ? r.totalsPosition : "right",
+    itemsTable: r.itemsTable === "striped" || r.itemsTable === "bordered" ? r.itemsTable : "simple",
     fontFamily: r.fontFamily === "Times-Roman" || r.fontFamily === "Courier" ? r.fontFamily : "Helvetica",
     bodyFontSize: clamp(r.bodyFontSize, 7, 14, d.bodyFontSize),
     titleSize: clamp(r.titleSize, 12, 32, d.titleSize),

@@ -16,6 +16,8 @@ export const STYLE_IDS: DocumentStyleId[] = [
   "douceur",
   "cadre",
   "signature",
+  "minimaliste",
+  "corporate",
 ];
 
 export const STYLE_META: Record<DocumentStyleId, { name: string; description: string; idealFor: string }> = {
@@ -63,6 +65,16 @@ export const STYLE_META: Record<DocumentStyleId, { name: string; description: st
     name: "Cadre",
     description: "Tout est encadré à la règle : cases nettes, lignes franches, style formulaire.",
     idealFor: "Administratif, associations, écoles, prestations publiques",
+  },
+  minimaliste: {
+    name: "Minimaliste",
+    description: "Très sobre, espace aéré, bordures discrètes, structure réduite.",
+    idealFor: "Petites entreprises, prestations simples, documents épurés",
+  },
+  corporate: {
+    name: "Corporate",
+    description: "Structure entreprise, en-tête renforcé, tableau contrasté, total encadré.",
+    idealFor: "PME, facturation récurrente, équipes, prestations professionnelles",
   },
   signature: {
     name: "Signature",
@@ -255,6 +267,32 @@ export function buildTheme(style: DocumentStyleId, p: BrandPalette): DocumentThe
         total: { variant: "filled", bg: p.totalBg, text: p.totalText, label: p.totalText, rule: p.accent },
         pagePadding: 50,
         sectionGap: 24,
+      };
+    case "minimaliste":
+      return {
+        ...base,
+        fonts: { heading: "Helvetica", headingBold: "Helvetica-Bold", body: "Helvetica", bodyBold: "Helvetica-Bold" },
+        header: "minimal",
+        title: { color: p.primaryText, size: 15, letterSpacing: 2, uppercase: false },
+        accentBar: null,
+        table: { headerBg: null, headerText: p.textMuted, headerBorder: p.border, rowAltBg: null, rowBorder: p.border, borderWidth: 0.35 },
+        box: { bg: null, border: p.border, borderWidth: 0, radius: 0, labelColor: p.textMuted },
+        total: { variant: "lines", bg: null, text: p.text, label: p.textMuted, rule: p.border },
+        pagePadding: 32,
+        sectionGap: 12,
+      };
+    case "corporate":
+      return {
+        ...base,
+        fonts: { heading: "Helvetica-Bold", headingBold: "Helvetica-Bold", body: "Helvetica", bodyBold: "Helvetica-Bold" },
+        header: "structured",
+        title: { color: p.primaryText, size: 22, letterSpacing: 1.5, uppercase: true },
+        accentBar: { color: p.secondary, height: 4 },
+        table: { headerBg: p.primaryFill, headerText: p.onPrimary, headerBorder: p.primaryFill, rowAltBg: p.boxBg, rowBorder: p.border, borderWidth: 0.6 },
+        box: { bg: p.boxBg, border: p.boxBorder, borderWidth: 0.75, radius: 2, labelColor: p.primaryText },
+        total: { variant: "filled", bg: p.totalBg, text: p.totalText, label: p.totalText, rule: p.primary, },
+        pagePadding: 42,
+        sectionGap: 20,
       };
     case "classique":
     default:

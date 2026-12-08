@@ -127,7 +127,10 @@ export function buildPalette(roles: RoleColors, manual: ManualColors = {}): Bran
 
   const boxBg = bgIsLight ? mix(tint(primary, 0.975, 0.018), background, 0.3) : mix(background, primary, 0.12);
   const boxBorder = bgIsLight ? tint(primary, 0.88, 0.04) : mix(background, primary, 0.35);
-  const border = bgIsLight ? tint(primary, 0.9, 0.015) : mix(background, text, 0.3);
+  const border = normalizeHex(manual.border ?? (bgIsLight ? tint(primary, 0.9, 0.015) : mix(background, text, 0.3)));
+  const tableHeaderBg = manual.table ? normalizeHex(manual.table) : primaryFill;
+  const tableHeaderText = bestTextOn(tableHeaderBg);
+  const primaryText = ensureContrast(manual.title ?? primary, background, MIN_TEXT_CONTRAST);
 
   return {
     primary,
@@ -135,11 +138,11 @@ export function buildPalette(roles: RoleColors, manual: ManualColors = {}): Bran
     accent,
     primaryFill,
     onPrimary,
-    primaryText: ensureContrast(primary, background, MIN_TEXT_CONTRAST),
+    primaryText,
     secondaryText: ensureContrast(secondary, background, MIN_TEXT_CONTRAST),
     accentText: ensureContrast(accent, background, MIN_TEXT_CONTRAST),
-    tableHeaderBg: primaryFill,
-    tableHeaderText: onPrimary,
+    tableHeaderBg,
+    tableHeaderText,
     boxBg,
     boxBorder,
     totalBg,

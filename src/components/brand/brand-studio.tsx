@@ -295,7 +295,19 @@ export function BrandStudio() {
                     label={f.label}
                     id={`manual-${f.key}`}
                     value={brand.manual[f.key]}
-                    fallback={f.key === "total" ? current.totalBg : f.key === "background" ? current.background : current[f.key]}
+                    fallback={
+                      f.key === "total"
+                        ? current.totalBg
+                        : f.key === "background"
+                          ? current.background
+                          : f.key === "title"
+                            ? current.primaryText
+                            : f.key === "table"
+                              ? current.tableHeaderBg
+                              : f.key === "border"
+                                ? current.border
+                                : current[f.key as "primary" | "secondary" | "accent"]
+                    }
                     onChange={(v) => setBrand((b) => setManualColor(b, f.key, v))}
                   />
                 ))}

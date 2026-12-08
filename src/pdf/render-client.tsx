@@ -43,8 +43,11 @@ async function normalizeLogoForPdf(url: string): Promise<string> {
 async function renderNow(props: DocumentPdfProps): Promise<Blob> {
   const [{ pdf, Font }, { DocumentPdf }] = await Promise.all([import("@react-pdf/renderer"), import("./document-pdf")]);
   if (!configured) {
-    // Pas de césure automatique (règles anglaises par défaut) : mots français intacts.
-    Font.registerHyphenationCallback((word) => [word]);
+    // Pas de césure des mots normaux (mots français intacts) ; on brise seulement les chaînes très longues.
+    Font.registerHyphenationCallback((word) => {
+      if (word.length <= 32) return [word];
+      return word.match(/.{1,24}/g) ?? [word];
+    });
     configured = true;
   }
   let renderProps = props;

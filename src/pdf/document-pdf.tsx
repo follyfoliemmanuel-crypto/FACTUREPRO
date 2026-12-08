@@ -63,8 +63,8 @@ function makeStyles(t: DocumentTheme, c?: DocumentCustomization) {
     companyBlock: { flexDirection: "row", alignItems: "center", maxWidth: "62%" },
     logo: { maxWidth: 90, maxHeight: 64, objectFit: "contain" },
     companyName: { fontFamily: t.fonts.headingBold, fontSize: 14, lineHeight: 1.2 },
-    slogan: { fontSize: 8.5, marginTop: 2 },
-    contact: { fontSize: 8.5, marginTop: 1 },
+    slogan: { fontSize: 8.5, marginTop: 2, flexShrink: 1, minWidth: 0, maxWidth: "100%" },
+    contact: { fontSize: 8.5, marginTop: 1, flexShrink: 1, minWidth: 0, maxWidth: "100%" },
     titleBlock: { alignItems: "flex-end" },
     title: {
       fontFamily: t.fonts.heading,
@@ -114,8 +114,8 @@ function makeStyles(t: DocumentTheme, c?: DocumentCustomization) {
     },
     th: { fontFamily: t.fonts.bodyBold, fontSize: 8, color: t.table.headerText, paddingVertical: 7, paddingHorizontal: 6, letterSpacing: 0.5 },
     tr: { flexDirection: "row", borderBottomWidth: t.table.borderWidth || 0.5, borderColor: t.table.rowBorder },
-    td: { paddingVertical: 6, paddingHorizontal: 6 },
-    cDesc: { flex: 1 },
+    td: { paddingVertical: 6, paddingHorizontal: 6, minHeight: 12 },
+    cDesc: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
     cQty: { width: 52, textAlign: "right" },
     cPrice: { width: 82, textAlign: "right" },
     cTotal: { width: 90, textAlign: "right" },
@@ -167,6 +167,12 @@ function applyCustomization(theme: DocumentTheme, c?: DocumentCustomization): Do
     title: { ...theme.title, size: c.titleSize },
     pagePadding: c.margins,
     sectionGap: c.spacing,
+    table:
+      c.itemsTable === "striped"
+        ? { ...theme.table, rowAltBg: theme.palette.boxBg }
+        : c.itemsTable === "bordered"
+          ? { ...theme.table, borderWidth: Math.max(0.75, theme.table.borderWidth), rowBorder: theme.palette.border, headerBorder: theme.palette.border }
+          : theme.table,
   };
 }
 
@@ -195,14 +201,19 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
   const showLineDiscount = blocks?.discount ?? false;
   const showLineTotal = blocks?.totalColumn ?? true;
   const showItems = blocks?.items ?? true;
+  const dynamicPageFooter = !company.slogan?.trim() || company.slogan.trim().length <= 120;
+  const visibleColumnCount = [showReference, showDescription, showDetails, showQuantity, showUnit, showUnitPrice, showLineDiscount, showLineTotal].filter(Boolean).length;
+  const tableScale = visibleColumnCount > 7 ? 0.52 : visibleColumnCount > 5 ? 0.72 : 1;
+  const tableMinWidth = visibleColumnCount > 7 ? 26 : 32;
+  const w = (n: number) => Math.max(tableMinWidth, Math.round(n * tableScale));
   const showSubtotal = blocks?.subtotal ?? true;
   const showDiscounts = blocks?.discounts ?? true;
   const showTotal = blocks?.total ?? true;
   const totalById = new Map(totals.lines.map((l) => [l.id, l.total]));
   const contactParts = [company.phone && displayPhone(company.phone), [company.neighborhood, company.city].filter(Boolean).join(", ")].filter(Boolean);
 
-  const Meta = ({ color, align = "right" }: { color: string; align?: "right" | "center" }) => (
-    <View style={{ alignItems: align === "right" ? "flex-end" : "center" }}>
+  const Meta = ({ color, align = "right" }: { color: string; align?: "right" | "center" | "left" }) => (
+    <View style={{ alignItems: align === "right" ? "flex-end" : align === "center" ? "center" : "flex-start" }}>
       {draft.numero ? (
         <Text style={[s.metaLine, { color, fontFamily: effectiveTheme.fonts.bodyBold }]}>N° {draft.numero}</Text>
       ) : (
@@ -224,7 +235,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
         {/* EN-TÊTE */}
         {effectiveTheme.header === "band" && (
           <>
-            <View style={s.band}>
+            <View style={[s.band, { flexDirection: customization?.companyPosition === "right" ? "row-reverse" : "row" }]}>
               <View style={s.companyBlock}>
                 {showLogo && company.logoUrl && (
                   <View style={[s.bandLogoBox, logoMargin]}>
@@ -237,9 +248,9 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
                   {showCompany && contactParts.length > 0 && <Text style={[s.contact, { color: p.onPrimary }]}>{contactParts.join("  ·  ")}</Text>}
                 </View>
               </View>
-              <View style={s.titleBlock}>
+              <View style={[s.titleBlock, { alignItems: customization?.documentInfoPosition === "left" ? "flex-start" : "flex-end" }]}>
                 <Text style={s.title}>{titleText}</Text>
-                {showDocumentInfo && <Meta color={p.onPrimary} />}
+                {showDocumentInfo && <Meta color={p.onPrimary} align={customization?.documentInfoPosition === "left" ? "left" : "right"} />}
               </View>
             </View>
             {effectiveTheme.accentBar && <View style={s.accentBar} />}
@@ -248,7 +259,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
 
         {effectiveTheme.header === "structured" && (
           <>
-            <View style={s.headerRow}>
+            <View style={[s.headerRow, { flexDirection: customization?.companyPosition === "right" ? "row-reverse" : "row" }]}>
               <View style={s.companyBlock}>
                 {showLogo && company.logoUrl && (
                   <View style={logoMargin}>
@@ -257,7 +268,6 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
                 )}
                 <View>
                   <Text style={[s.companyName, { color: p.text }]}>{showCompany ? companyName : ""}</Text>
-                  {showCompany && company.slogan ? <Text style={[s.slogan, { color: p.textMuted }]}>{company.slogan}</Text> : null}
                   {showCompany ? contactParts.map((c) => (
                     <Text key={c} style={[s.contact, { color: p.textMuted }]}>
                       {c}
@@ -265,18 +275,23 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
                   )) : null}
                 </View>
               </View>
-              <View style={s.titleBlock}>
+              <View style={[s.titleBlock, { alignItems: customization?.documentInfoPosition === "left" ? "flex-start" : "flex-end" }]}>
                 <Text style={s.title}>{titleText}</Text>
-                {showDocumentInfo && <Meta color={p.text} />}
+                {showDocumentInfo && <Meta color={p.text} align={customization?.documentInfoPosition === "left" ? "left" : "right"} />}
               </View>
             </View>
+            {showCompany && company.slogan ? (
+              <View style={{ marginBottom: 8 }}>
+                <Text style={[s.slogan, { color: p.textMuted }]}>{company.slogan}</Text>
+              </View>
+            ) : null}
             {effectiveTheme.accentBar && <View style={s.accentBar} />}
           </>
         )}
 
         {effectiveTheme.header === "split" && (
           <>
-            <View style={s.headerRow}>
+            <View style={[s.headerRow, { flexDirection: customization?.companyPosition === "right" ? "row-reverse" : "row" }]}>
               <View style={s.companyBlock}>
                 {showLogo && company.logoUrl && (
                   <View style={logoMargin}>
@@ -295,7 +310,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
               </View>
               <View style={s.splitBox}>
                 <Text style={[s.title, { color: p.onPrimary }]}>{titleText}</Text>
-                {showDocumentInfo && <Meta color={p.onPrimary} />}
+                {showDocumentInfo && <Meta color={p.onPrimary} align={customization?.documentInfoPosition === "left" ? "left" : "right"} />}
               </View>
             </View>
             {effectiveTheme.accentBar && <View style={s.accentBar} />}
@@ -304,7 +319,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
 
         {effectiveTheme.header === "stamp" && (
           <>
-            <View style={s.headerRow}>
+            <View style={[s.headerRow, { flexDirection: customization?.companyPosition === "right" ? "row-reverse" : "row" }]}>
               <View style={s.companyBlock}>
                 {showLogo && company.logoUrl && (
                   <View style={logoMargin}>
@@ -323,7 +338,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
               </View>
               <View style={s.stampBox}>
                 <Text style={s.title}>{titleText}</Text>
-                {showDocumentInfo && <Meta color={p.textMuted} />}
+                {showDocumentInfo && <Meta color={p.textMuted} align={customization?.documentInfoPosition === "left" ? "left" : "right"} />}
               </View>
             </View>
             {effectiveTheme.accentBar && <View style={s.accentBar} />}
@@ -331,27 +346,40 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
         )}
 
         {effectiveTheme.header === "minimal" && (
-          <View style={s.minimalHeader}>
+          <>
+            {showCompany && company.slogan ? (
+              <View style={{ marginBottom: 8, width: "100%" }}>
+                <Text style={[s.slogan, { color: p.textMuted, fontFamily: "Helvetica-Oblique", maxWidth: "100%", textAlign: "center" }]}>{company.slogan}</Text>
+              </View>
+            ) : null}
+            <View style={s.minimalHeader}>
             {showLogo && company.logoUrl && (
               <View style={{ marginBottom: 10 }}>
                 <Logo />
               </View>
             )}
             <Text style={{ fontFamily: effectiveTheme.fonts.heading, fontSize: 16, letterSpacing: 1.5, color: p.text }}>{showCompany ? companyName : ""}</Text>
-            {showCompany && company.slogan ? <Text style={[s.slogan, { color: p.textMuted, fontFamily: "Helvetica-Oblique" }]}>{company.slogan}</Text> : null}
+
             {showCompany && contactParts.length > 0 && <Text style={[s.contact, { color: p.textMuted }]}>{contactParts.join("   ·   ")}</Text>}
+
             <View style={[s.hairline, { alignSelf: "stretch" }]} />
             <Text style={s.title}>{titleText}</Text>
             <View style={{ marginTop: 4 }}>
-              {showDocumentInfo && <Meta color={p.textMuted} align="center" />}
+              {showDocumentInfo && <Meta color={p.textMuted} align={customization?.documentInfoPosition === "left" ? "left" : "center"} />}
             </View>
           </View>
+          </>
         )}
 
         {/* CLIENT */}
         {showClient && (
-          <View style={s.boxes}>
-            <View style={s.box}>
+          <View
+            style={[
+              s.boxes,
+              { justifyContent: customization?.clientPosition === "right" ? "flex-end" : "flex-start" },
+            ]}
+          >
+            <View style={[s.box, customization?.clientPosition === "full" || !customization ? { flex: 1 } : { flex: 0, width: "58%" }]}>
               <Text style={s.boxLabel}>{customization?.clientLabel?.trim() || (draft.type === "devis" ? "Devis établi pour" : "Facturé à")}</Text>
               <Text style={s.boxStrong}>{draft.client.name.trim() || "—"}</Text>
               {draft.client.phone ? <Text style={{ color: p.textMuted }}>{displayPhone(draft.client.phone)}</Text> : null}
@@ -364,34 +392,33 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
         {showItems && (
           <>
             <View style={s.thead}>
-              {showReference && <Text style={[s.th, { width: 56 }]}>Référence</Text>}
+              {showReference && <Text style={[s.th, { width: w(56) }]}>Référence</Text>}
               {(showDescription || (!showDetails && !showDescription)) && (
                 <Text style={[s.th, s.cDesc]}>{customization?.itemsLabel?.trim() || "Désignation"}</Text>
               )}
               {showDetails && <Text style={[s.th, s.cDesc]}>Description</Text>}
-              {showQuantity && <Text style={[s.th, { width: 46, textAlign: "right" }]}>Qté</Text>}
-              {showUnit && <Text style={[s.th, { width: 44 }]}>Unité</Text>}
-              {showUnitPrice && <Text style={[s.th, { width: 68, textAlign: "right" }]}>Prix unit.</Text>}
-              {showLineDiscount && <Text style={[s.th, { width: 56, textAlign: "right" }]}>Remise</Text>}
-              {showLineTotal && <Text style={[s.th, { width: 76, textAlign: "right" }]}>Total</Text>}
+              {showQuantity && <Text style={[s.th, { width: w(46), textAlign: "right" }]}>Qté</Text>}
+              {showUnit && <Text style={[s.th, { width: w(44) }]}>Unité</Text>}
+              {showUnitPrice && <Text style={[s.th, { width: w(68), textAlign: "right" }]}>Prix unit.</Text>}
+              {showLineDiscount && <Text style={[s.th, { width: w(56), textAlign: "right" }]}>Remise</Text>}
+              {showLineTotal && <Text style={[s.th, { width: w(76), textAlign: "right" }]}>Total</Text>}
             </View>
             {draft.items.map((it, i) => (
               <View
                 key={it.id}
-                wrap={false}
                 style={[s.tr, effectiveTheme.table.rowAltBg && i % 2 === 1 ? { backgroundColor: effectiveTheme.table.rowAltBg } : {}]}
               >
-                {showReference && <Text style={[s.td, { width: 56 }]}>{it.reference ?? ""}</Text>}
+                {showReference && <Text style={[s.td, { width: w(56) }]}>{it.reference ?? ""}</Text>}
                 {(showDescription || (!showDetails && !showDescription)) && (
                   <Text style={[s.td, s.cDesc]}>{showDescription ? it.description : ""}</Text>
                 )}
                 {showDetails && <Text style={[s.td, s.cDesc]}>{it.details ?? ""}</Text>}
-                {showQuantity && <Text style={[s.td, { width: 46, textAlign: "right" }]}>{formatQuantity(it.quantity)}</Text>}
-                {showUnit && <Text style={[s.td, { width: 44 }]}>{unitDisplay(it.unit)}</Text>}
-                {showUnitPrice && <Text style={[s.td, { width: 68, textAlign: "right" }]}>{formatAmount(it.unitPrice)}</Text>}
-                {showLineDiscount && <Text style={[s.td, { width: 56, textAlign: "right" }]}>{formatAmount(it.lineDiscount ?? 0)}</Text>}
+                {showQuantity && <Text style={[s.td, { width: w(46), textAlign: "right" }]}>{formatQuantity(it.quantity)}</Text>}
+                {showUnit && <Text style={[s.td, { width: w(44) }]}>{unitDisplay(it.unit)}</Text>}
+                {showUnitPrice && <Text style={[s.td, { width: w(68), textAlign: "right" }]}>{formatAmount(it.unitPrice)}</Text>}
+                {showLineDiscount && <Text style={[s.td, { width: w(56), textAlign: "right" }]}>{formatAmount(it.lineDiscount ?? 0)}</Text>}
                 {showLineTotal && (
-                  <Text style={[s.td, { width: 76, textAlign: "right" }, { fontFamily: effectiveTheme.fonts.bodyBold }]}>
+                  <Text style={[s.td, { width: w(76), textAlign: "right" }, { fontFamily: effectiveTheme.fonts.bodyBold }]}>
                     {formatAmount(totalById.get(it.id) ?? 0)}
                   </Text>
                 )}
@@ -400,8 +427,16 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
           </>
         )}
         {/* TOTAUX */}
-        <View style={s.totalsWrap} wrap={false}>
-          <View style={s.words}>
+        <View
+          style={[
+            s.totalsWrap,
+            {
+              flexDirection: customization?.totalsPosition === "left" ? "row-reverse" : "row",
+              justifyContent: customization?.totalsPosition === "center" ? "center" : "space-between",
+            },
+          ]}
+        >
+          <View style={[s.words, { flex: customization?.totalsPosition === "center" ? 0 : 1, maxWidth: customization?.totalsPosition === "center" ? "45%" : undefined }]}>
             <Text>
               {draft.type === "devis" ? "Arrêté le présent devis" : "Arrêtée la présente facture"} à la somme de :
             </Text>
@@ -430,7 +465,6 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
             )}
           </View>
         </View>
-
         {/* SECTIONS PERSONNALISÉES ET FIN DE DOCUMENT */}
         {(customization?.sectionOrder ?? ["paymentMobile", "payment", "notes", "paymentTerms", "signature", "custom"]).map((sectionId) => {
           if (sectionId === "paymentMobile") {
@@ -470,18 +504,29 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
             const showPaymentTerms = customization?.blocks.paymentTerms ?? Boolean(paymentTerms);
             if (!showPaymentTerms || !paymentTerms) return null;
             return (
-              <View key={sectionId} style={[s.section, s.box, { flex: 0 }]} wrap={false}>
+              <View key={sectionId} style={[s.section, s.box, { flex: 0 }]}>
                 <Text style={s.boxLabel}>Conditions de paiement</Text>
                 <Text>{paymentTerms}</Text>
               </View>
             );
           }
           if (sectionId === "signature") {
-            if (!customization?.blocks.signature) return null;
+            const showSignature = customization?.blocks.signature ?? false;
+            const showStamp = customization?.blocks.stamp ?? false;
+            if (!showSignature && !showStamp) return null;
             return (
               <View key={sectionId} style={[s.section, { marginTop: 24 }]} wrap={false}>
-                <View style={{ width: 210, marginLeft: "auto", marginTop: 24, borderTopWidth: 0.75, borderColor: p.textMuted, paddingTop: 5 }}>
-                  <Text style={{ textAlign: "center", color: p.textMuted }}>Signature</Text>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 32, marginTop: 24 }}>
+                  {showSignature ? (
+                    <View style={{ width: 210, borderTopWidth: 0.75, borderColor: p.textMuted, paddingTop: 5 }}>
+                      <Text style={{ textAlign: "center", color: p.textMuted }}>Signature</Text>
+                    </View>
+                  ) : null}
+                  {showStamp ? (
+                    <View style={{ width: 140, height: 70, borderWidth: 1, borderColor: p.primaryText, borderRadius: 4, alignItems: "center", justifyContent: "center", marginLeft: showSignature ? 0 : "auto" }}>
+                      <Text style={{ color: p.primaryText, fontFamily: effectiveTheme.fonts.headingBold, letterSpacing: 1 }}>CACHET</Text>
+                    </View>
+                  ) : null}
                 </View>
               </View>
             );
@@ -510,7 +555,11 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
               {customization?.footerText?.trim() || companyName}
               {!customization?.footerText?.trim() && company.phone ? ` · ${displayPhone(company.phone)}` : ""}
             </Text>
-            <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} / ${totalPages}`} />
+            {dynamicPageFooter ? (
+              <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} / ${totalPages}`} />
+            ) : (
+              <Text>FACTURE PRO</Text>
+            )}
           </View>
         )}
       </Page>
