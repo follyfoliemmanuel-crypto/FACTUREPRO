@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import Link from "next/link";
 import { CheckCircle2, Info, RefreshCw, RotateCcw, ShieldCheck, Sparkles, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -117,6 +118,11 @@ export function BrandStudio() {
       <p className={storageError ? "text-sm font-medium text-destructive" : "text-sm text-muted-foreground"} role={storageError ? "alert" : undefined}>
         {storageError ?? "Vos choix sont enregistrés automatiquement dans votre compte."}
       </p>
+
+      <Link href="/entreprise/personnalisation" className="flex items-center justify-between rounded-xl border bg-card p-4 font-semibold text-primary hover:border-primary/40">
+        <span>Personnaliser mes documents</span>
+        <span aria-hidden>→</span>
+      </Link>
 
       {pendingProposal && (
         <div className="flex items-start gap-3 rounded-xl border border-accent bg-accent/15 p-4 text-sm animate-fade-up">
