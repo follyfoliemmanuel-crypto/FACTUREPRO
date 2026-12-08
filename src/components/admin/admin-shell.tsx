@@ -1,4 +1,5 @@
 "use client";
+import { SessionKeepAlive } from "@/components/auth/session-keepalive";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -47,6 +48,7 @@ export function AdminShell({
   const pathname = usePathname();
   return (
     <div className="min-h-dvh bg-[hsl(200_20%_97%)] lg:grid lg:grid-cols-[240px_1fr]">
+      <SessionKeepAlive />
       <aside className="sticky top-0 hidden h-dvh flex-col bg-ink px-3 py-5 text-white lg:flex">
         <div className="px-2">
           <BrandMark className="[&_span]:text-white" />

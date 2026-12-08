@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { SignInForm } from "@/components/auth/auth-forms";
 import { safeNext } from "@/lib/auth/safe-next";
 import { googleEnabled } from "@/lib/auth/auth";
+import { redirect } from "next/navigation";
+import { signedInDestination } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Connexion" };
 export const dynamic = "force-dynamic";
@@ -18,6 +20,9 @@ const OAUTH_ERRORS: Record<string, string> = {
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; reinitialise?: string; error?: string }> }) {
   const params = await searchParams;
+  // Session encore valide : pas de nouvelle saisie des identifiants.
+  const destination = await signedInDestination(params.next);
+  if (destination) redirect(destination);
   const oauthError = params.error
     ? (OAUTH_ERRORS[params.error] ?? "Connexion Google impossible. Réessayez ou utilisez votre mot de passe.")
     : null;

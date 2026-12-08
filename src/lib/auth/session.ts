@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "./auth";
 import { adminMfaStep } from "./mfa-rules";
+import { safeNext } from "./safe-next";
 import { ensureProfile, hasAccess, type Profile } from "@/lib/data/profile";
 
 export interface SessionUser {
@@ -31,7 +32,9 @@ export interface Current {
 export const getCurrent = cache(async (): Promise<Current | null> => {
   let data: Awaited<ReturnType<typeof auth.api.getSession>>;
   try {
-    data = await auth.api.getSession({ headers: await headers() });
+    // Lecture seule : la prolongation passe par /api/auth/get-session, qui peut
+    // réécrire le cookie en même temps que la base (voir auth.ts, session).
+    data = await auth.api.getSession({ headers: await headers(), query: { disableRefresh: true } });
   } catch (error) {
     // Une panne temporaire de vérification n'est PAS une session expirée :
     // on ne redirige pas vers /connexion si Better Auth n'a pas pu lire la session.
@@ -52,6 +55,33 @@ export const getCurrent = cache(async (): Promise<Current | null> => {
   const profile = await ensureProfile(user.id);
   return { user, profile, access: hasAccess(profile) };
 });
+
+/**
+ * Pour les pages publiques (accueil, connexion) : la session si elle est valide,
+ * sinon null. Une panne temporaire n'empêche pas d'afficher la page publique.
+ */
+export async function currentOrNull(): Promise<Current | null> {
+  try {
+    return await getCurrent();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Où envoyer un utilisateur déjà connecté qui arrive sur une page publique
+ * (accueil, connexion) : null s'il doit rester sur la page (pas de session
+ * valide, ou compte désactivé, qui a sa propre page).
+ */
+export async function signedInDestination(next?: string | null): Promise<string | null> {
+  const current = await currentOrNull();
+  if (!current || current.profile.status !== "active") return null;
+  const isAdmin = current.profile.role === "admin";
+  const home = isAdmin ? "/admin" : "/tableau-de-bord";
+  const wanted = safeNext(next, home);
+  // Un compte client ne doit pas être renvoyé vers l'administration (404).
+  return !isAdmin && (wanted === "/admin" || wanted.startsWith("/admin/")) ? home : wanted;
+}
 
 /** Connecté avec un compte actif. */
 export async function requireUser(next = "/tableau-de-bord"): Promise<Current> {

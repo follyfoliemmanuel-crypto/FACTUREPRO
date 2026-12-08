@@ -4,6 +4,8 @@ import { BrandMark } from "@/components/layout/brand-mark";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SUBSCRIPTION_PRICE_LABEL } from "@/lib/subscription";
+import { redirect } from "next/navigation";
+import { signedInDestination } from "@/lib/auth/session";
 
 const FEATURES = [
   { icon: FileText, title: "Devis et factures en 30 secondes", text: "Ajoutez vos lignes, le total en FCFA se calcule tout seul." },
@@ -12,7 +14,11 @@ const FEATURES = [
   { icon: Smartphone, title: "Pensé pour le téléphone", text: "Rapide, lisible et simple, même avec une connexion limitée." },
 ];
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  // Utilisateur encore connecté (session valide en base) : retour direct à son espace,
+  // au lieu de la page d'accueil qui l'invitait à se reconnecter.
+  const destination = await signedInDestination();
+  if (destination) redirect(destination);
   return (
     <div className="min-h-dvh bg-[radial-gradient(ellipse_80%_60%_at_50%_-20%,hsl(var(--primary)/0.08),transparent)] bg-background">
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/90 backdrop-blur">

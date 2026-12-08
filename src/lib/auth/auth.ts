@@ -48,9 +48,18 @@ export const auth = betterAuth({
       }
     : {},
 
+  /**
+   * Session glissante : 30 jours d'INACTIVITÉ maximum.
+   * Tant que l'utilisateur revient, la session (base) ET le cookie (navigateur)
+   * sont prolongés de 30 jours, au plus une fois par jour, par
+   * GET /api/auth/get-session (src/components/auth/session-keepalive.tsx).
+   * Les pages serveur lisent la session sans la prolonger (disableRefresh,
+   * src/lib/auth/session.ts) : un composant serveur ne peut pas réécrire le
+   * cookie, la base et le cookie divergeraient.
+   */
   session: {
-    expiresIn: 60 * 60 * 24 * 90,
-    updateAge: 60 * 60,
+    expiresIn: 60 * 60 * 24 * 30,
+    updateAge: 60 * 60 * 24,
     additionalFields: {
       // Écrit uniquement par le serveur (src/lib/auth/mfa.ts), jamais saisi par le client.
       mfaVerifiedAt: { type: "date", required: false, input: false },

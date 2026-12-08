@@ -2,6 +2,7 @@ import { Monitor } from "lucide-react";
 import { formatDate } from "@/lib/dates";
 import { deviceLabel, type ActiveSession } from "@/lib/auth/sessions";
 import { cn } from "@/lib/utils";
+import { RevokeSessionButton } from "./settings-forms";
 
 /** Liste des sessions ouvertes ; la session courante est signalée. */
 export function SessionsPanel({ sessions, currentId }: { sessions: ActiveSession[]; currentId: string }) {
@@ -29,8 +30,12 @@ export function SessionsPanel({ sessions, currentId }: { sessions: ActiveSession
               <p className={cn("text-xs text-muted-foreground")}>
                 {s.ipAddress ? `IP ${s.ipAddress} · ` : ""}connecté le {formatDate(s.createdAt, true)}
               </p>
-              <p className="text-xs text-muted-foreground">Expire le {formatDate(s.expiresAt, true)}</p>
+              <p className="text-xs text-muted-foreground">
+                {current ? "Reste connecté jusqu’au" : "Expire le"} {formatDate(s.expiresAt, true)}
+                {current ? " (prolongé à chaque visite)" : ""}
+              </p>
             </div>
+            {!current && <RevokeSessionButton sessionId={s.id} />}
           </li>
         );
       })}

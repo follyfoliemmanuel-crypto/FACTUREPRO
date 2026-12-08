@@ -23,6 +23,12 @@ export const config = {
     "/clients/:path*",
     "/entreprise/:path*",
     "/abonnement/:path*",
+    "/activation/:path*",
+    "/parametres/:path*",
+    "/depenses/:path*",
+    "/rapports/:path*",
+    "/assistant/:path*",
+    "/aide/:path*",
     "/admin/:path*",
   ],
 };

@@ -1,4 +1,5 @@
 "use client";
+import { SessionKeepAlive } from "@/components/auth/session-keepalive";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -72,6 +73,7 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
+      <SessionKeepAlive />
       {/* Barre latérale (ordinateur / tablette paysage) */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 lg:hidden" onClick={() => setMobileMenuOpen(false)} aria-hidden />

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useToast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth/client";
+import { revokeOtherSessionsAction, revokeSessionAction } from "@/app/(auth)/actions";
 
 /** Nom affiché (table auth.user, champ « name »). */
 export function NameForm({ initialName }: { initialName: string }) {
@@ -134,10 +135,10 @@ export function RevokeOtherSessionsButton({ count }: { count: number }) {
   async function onClick() {
     if (pending) return;
     setPending(true);
-    const { error } = await authClient.revokeOtherSessions();
+    const res = await revokeOtherSessionsAction().catch(() => ({ ok: false, error: "Connexion au serveur impossible." }));
     setPending(false);
-    if (error) {
-      toast({ kind: "error", title: "Action impossible", description: "Rechargez la page et réessayez." });
+    if (!res.ok) {
+      toast({ kind: "error", title: "Action impossible", description: res.error ?? "Rechargez la page et réessayez." });
       return;
     }
     toast({ kind: "success", title: "Autres appareils déconnectés" });
@@ -147,6 +148,32 @@ export function RevokeOtherSessionsButton({ count }: { count: number }) {
   return (
     <Button type="button" variant="outline" onClick={onClick} loading={pending} disabled={count === 0}>
       <LogOut /> Déconnecter les autres appareils{count > 0 ? ` (${count})` : ""}
+    </Button>
+  );
+}
+
+/** Déconnecte UN autre appareil (la session courante se ferme avec « Se déconnecter »). */
+export function RevokeSessionButton({ sessionId }: { sessionId: string }) {
+  const [pending, setPending] = React.useState(false);
+  const router = useRouter();
+  const toast = useToast();
+
+  async function onClick() {
+    if (pending) return;
+    setPending(true);
+    const res = await revokeSessionAction(sessionId).catch(() => ({ ok: false, error: "Connexion au serveur impossible." }));
+    setPending(false);
+    if (!res.ok) {
+      toast({ kind: "error", title: "Action impossible", description: res.error ?? "Rechargez la page et réessayez." });
+      return;
+    }
+    toast({ kind: "success", title: "Appareil déconnecté" });
+    router.refresh();
+  }
+
+  return (
+    <Button type="button" variant="outline" size="sm" onClick={onClick} loading={pending}>
+      <LogOut /> Déconnecter
     </Button>
   );
 }
