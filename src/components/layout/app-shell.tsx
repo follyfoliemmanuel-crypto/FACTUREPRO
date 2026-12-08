@@ -37,6 +37,7 @@ const NAV = [
   { href: "/rapports", label: "Rapports", short: "Rapports", icon: BarChart3 },
   { href: "/entreprise", label: "Mon entreprise", short: "Entreprise", icon: Store, exact: true },
   { href: "/entreprise/design", label: "Design des documents", short: "Design", icon: Palette },
+  { href: "/entreprise/personnalisation", label: "Personnalisation des documents", short: "Perso", icon: FileText },
   { href: "/abonnement", label: "Abonnement", short: "Abonnement", icon: CreditCard },
   { href: "/parametres", label: "Paramètres", short: "Paramètres", icon: Settings },
   { href: "/aide", label: "Aide & assistance", short: "Aide", icon: HelpCircle },

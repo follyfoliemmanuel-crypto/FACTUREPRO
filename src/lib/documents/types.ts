@@ -5,10 +5,18 @@ export const DOCUMENT_PREFIX: Record<DocumentType, string> = { devis: "DEV", fac
 
 export interface LineItem {
   id: string;
+  /** Référence facultative. */
+  reference?: string;
   description: string;
+  /** Description facultative. */
+  details?: string;
   quantity: number;
+  /** Unité de mesure (u, kg, m, m2, h, forfait, personnalisée…). */
+  unit?: string;
   /** Prix unitaire en FCFA (entier). */
   unitPrice: number;
+  /** Remise facultative sur la ligne en FCFA (entier). */
+  lineDiscount?: number;
 }
 
 export interface DocumentClient {

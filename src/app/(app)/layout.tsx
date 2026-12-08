@@ -4,6 +4,7 @@ import { requireAccess } from "@/lib/auth/session";
 import { brandOf, companyOf } from "@/lib/data/profile";
 import { GuideProvider } from "@/components/guide/guide-provider";
 import { GuideFab } from "@/components/guide/guide-fab";
+import { docSettingsOf } from "@/lib/documents/customization";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { user, profile } = await requireAccess();
   const company = await companyOf(profile);
   return (
-    <WorkspaceProvider initialCompany={company} initialBrand={brandOf(profile)}>
+    <WorkspaceProvider initialCompany={company} initialBrand={brandOf(profile)} initialDocumentSettings={docSettingsOf(profile.documentSettings)}>
       <GuideProvider>
         <AppShell account={{ email: user.email, name: user.name, isAdmin: profile.role === "admin" }}>{children}</AppShell>
         <GuideFab />

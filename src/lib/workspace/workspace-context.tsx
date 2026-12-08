@@ -6,6 +6,7 @@
  */
 import * as React from "react";
 import type { BrandProposal, BrandSettings } from "@/lib/brand";
+import { DEFAULT_DOCUMENT_CUSTOMIZATION, type DocumentCustomization } from "@/lib/documents/customization";
 import type { CompanyInfo } from "@/lib/documents/types";
 import { saveBrandAction } from "@/app/(app)/actions";
 
@@ -14,6 +15,8 @@ interface WorkspaceContextValue {
   brand: BrandSettings;
   /** Propositions issues d'un nouveau logo, pas encore appliquées. */
   pendingProposal: BrandProposal | null;
+  documentSettings: DocumentCustomization;
+  setDocumentSettings: (settings: DocumentCustomization) => void;
   /** Toujours vrai : les données arrivent avec la page (conservé pour les composants existants). */
   hydrated: true;
   /** Erreur du dernier enregistrement automatique du design. */
@@ -29,13 +32,16 @@ export function WorkspaceProvider({
   children,
   initialCompany,
   initialBrand,
+  initialDocumentSettings,
 }: {
   children: React.ReactNode;
   initialCompany: CompanyInfo;
   initialBrand: BrandSettings;
+  initialDocumentSettings?: DocumentCustomization;
 }) {
   const [company, setCompany] = React.useState(initialCompany);
   const [brand, setBrandState] = React.useState(initialBrand);
+  const [documentSettings, setDocumentSettingsState] = React.useState<DocumentCustomization>(initialDocumentSettings ?? DEFAULT_DOCUMENT_CUSTOMIZATION);
   const [pendingProposal, setPendingProposal] = React.useState<BrandProposal | null>(null);
   const [storageError, setStorageError] = React.useState<string | null>(null);
   const savedBrand = React.useRef(initialBrand);
@@ -64,13 +70,15 @@ export function WorkspaceProvider({
       company,
       brand,
       pendingProposal,
+      documentSettings,
       hydrated: true,
       storageError,
       setCompany,
       setBrand: (updater) => setBrandState((b) => updater(b)),
+      setDocumentSettings: setDocumentSettingsState,
       setPendingProposal,
     }),
-    [company, brand, pendingProposal, storageError],
+    [company, brand, pendingProposal, documentSettings, storageError],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

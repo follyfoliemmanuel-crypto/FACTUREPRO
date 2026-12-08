@@ -19,12 +19,14 @@ export function ThemePreview({
   type,
   thumbnail = false,
   className,
+  customization,
 }: {
   theme: DocumentTheme;
   company: CompanyInfo;
   type: DocumentType;
   thumbnail?: boolean;
   className?: string;
+  customization?: import("@/lib/documents/customization").DocumentCustomization;
 }) {
   const props: DocumentPdfProps = React.useMemo(() => {
     const draft = sampleDraft(type);
@@ -33,8 +35,9 @@ export function ThemePreview({
       totals: sampleTotals(draft),
       theme,
       company: { ...company, name: company.name.trim() || "Votre entreprise" },
+      customization,
     };
-  }, [theme, company, type]);
+  }, [theme, company, type, customization]);
   const { blob, status } = usePdfBlob(props, thumbnail ? 150 : 250);
 
   return (

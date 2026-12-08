@@ -16,8 +16,11 @@ import { PdfCanvas } from "@/pdf/pdf-canvas";
 import { usePdfBlob } from "@/pdf/use-pdf-blob";
 import type { DocumentPdfProps } from "@/pdf/document-pdf";
 import { themeFor } from "@/lib/brand/settings";
+import type { DocumentTheme } from "@/lib/brand/types";
+import type { DocumentCustomization } from "@/lib/documents/customization";
 import { computeTotals, meaningfulItems, validateDraft } from "@/lib/documents/calc";
 import { DOCUMENT_LABEL, type DocumentDraft, type DocumentType, type LineItem } from "@/lib/documents/types";
+import { UNIT_OPTIONS } from "@/lib/documents/units";
 import { formatFCFA, parseAmountInput, parseQuantityInput, todayIso } from "@/lib/format";
 import { normalizeTogoPhone } from "@/lib/phone";
 import { canShareFiles, downloadBlob, pdfFileName, shareFile } from "@/lib/share";
@@ -28,7 +31,7 @@ import { saveDocumentAction } from "@/app/(app)/actions";
 
 const noopSubscribe = () => () => {};
 
-const newLine = (): LineInput => ({ id: uid(), description: "", qty: "1", price: "" });
+const newLine = (): LineInput => ({ id: uid(), reference: "", description: "", details: "", qty: "1", unit: "u", price: "", discount: "" });
 
 export interface ExistingDocument {
   id: string;
@@ -41,6 +44,7 @@ export interface ExistingDocument {
   items: LineItem[];
   discount: number;
   notes: string;
+  renderSettings?: { customization?: DocumentCustomization; theme?: DocumentTheme } | null;
 }
 
 export interface ClientOption {
@@ -52,21 +56,27 @@ export interface ClientOption {
 
 const toLineInput = (it: LineItem): LineInput => ({
   id: it.id || uid(),
+  reference: it.reference ?? "",
   description: it.description,
+  details: it.details ?? "",
   qty: String(it.quantity).replace(".", ","),
+  unit: it.unit ?? "u",
   price: String(it.unitPrice),
+  discount: it.lineDiscount ? String(it.lineDiscount) : "",
 });
 
 export function DocumentEditor({
   initialType,
   existing,
   clients = [],
+  customUnits = [],
 }: {
   initialType: DocumentType;
   existing?: ExistingDocument;
   clients?: ClientOption[];
+  customUnits?: string[];
 }) {
-  const { company, brand, hydrated } = useWorkspace();
+  const { company, brand, hydrated, documentSettings } = useWorkspace();
   const toast = useToast();
   const router = useRouter();
 
@@ -100,9 +110,13 @@ export function DocumentEditor({
     () =>
       lines.map((l) => ({
         id: l.id,
+        reference: l.reference ?? "",
         description: l.description,
+        details: l.details ?? "",
         quantity: parseQuantityInput(l.qty),
+        unit: (l.unit ?? "").trim() || "u",
         unitPrice: parseAmountInput(l.price),
+        lineDiscount: (l.discount ?? "").trim() ? parseAmountInput(l.discount ?? "") : 0,
       })),
     [lines],
   );
@@ -138,7 +152,9 @@ export function DocumentEditor({
   }, [showErrors, allErrors, lines, discount]);
 
   const isValid = Object.values(allErrors).every((v) => !v);
-  const theme = React.useMemo(() => themeFor(brand, type), [brand, type]);
+  const renderSnapshot = existing?.renderSettings ?? null;
+  const activeCustomization = renderSnapshot?.customization ?? documentSettings;
+  const theme = React.useMemo(() => renderSnapshot?.theme ?? themeFor(brand, type), [renderSnapshot, brand, type]);
 
   // --- Aperçu PDF (même fichier que le téléchargement)
   const pdfProps: DocumentPdfProps | null = React.useMemo(() => {
@@ -153,8 +169,9 @@ export function DocumentEditor({
       company,
       theme,
       totals: computeTotals(safeItems, totals.discount),
+      customization: activeCustomization,
     };
-  }, [hydrated, items, draft, totals.discount, company, theme]);
+  }, [hydrated, items, draft, totals.discount, company, theme, activeCustomization]);
   const pdf = usePdfBlob(pdfProps);
 
   // --- Actions
@@ -436,6 +453,12 @@ export function DocumentEditor({
               onChange={updateLine}
               onAdd={() => setLines((ls) => [...ls, newLine()])}
               onRemove={removeLine}
+              unitOptions={[
+                ...UNIT_OPTIONS.map((u) => ({ value: u.value, label: `${u.label} · ${u.category}` })),
+                ...customUnits
+                  .filter((name) => !UNIT_OPTIONS.some((u) => u.value.toLowerCase() === name.toLowerCase() || u.label.toLowerCase() === name.toLowerCase()))
+                  .map((name) => ({ value: name, label: name })),
+              ]}
             />
           </section>
 

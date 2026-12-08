@@ -4,6 +4,9 @@ import { db } from "@/db";
 import { DOCUMENT_STATUSES, clients, documents, profiles, type DocumentStatus } from "@/db/schema";
 import { computeTotals, formatNumero, meaningfulItems, validateDraft, MAX_LINES } from "@/lib/documents/calc";
 import type { DocumentDraft, DocumentType, LineItem } from "@/lib/documents/types";
+import { themeFor } from "@/lib/brand/settings";
+import { docSettingsOf } from "@/lib/documents/customization";
+import { brandOf } from "./profile";
 import { normalizeTogoPhone } from "@/lib/phone";
 import { isUuid } from "./clients";
 import { STATUSES_BY_TYPE } from "@/lib/documents/status";
@@ -31,9 +34,13 @@ export function parseDocumentInput(input: DocumentInput): DocumentDraft {
     const r = (it ?? {}) as Record<string, unknown>;
     return {
       id: typeof r.id === "string" && r.id.length <= 64 ? r.id : `l${i}`,
+      reference: typeof r.reference === "string" ? r.reference.slice(0, 81) : "",
       description: String(r.description ?? "").slice(0, 301),
+      details: typeof r.details === "string" ? r.details.slice(0, 1001) : "",
       quantity: Number(r.quantity),
+      unit: typeof r.unit === "string" ? r.unit.trim().slice(0, 41) || "u" : "u",
       unitPrice: Number(r.unitPrice),
+      lineDiscount: r.lineDiscount == null ? 0 : Number(r.lineDiscount),
     };
   });
   const dueRaw = input.dueDate == null ? "" : String(input.dueDate);
@@ -108,7 +115,12 @@ export async function saveDocument(userId: string, input: DocumentInput): Promis
     }
 
     const [p] = await tx
-      .select({ devis: profiles.nextDevisNumber, facture: profiles.nextFactureNumber })
+      .select({
+          devis: profiles.nextDevisNumber,
+          facture: profiles.nextFactureNumber,
+          brand: profiles.brand,
+          documentSettings: profiles.documentSettings,
+        })
       .from(profiles)
       .where(eq(profiles.userId, userId))
       .for("update");
@@ -119,9 +131,13 @@ export async function saveDocument(userId: string, input: DocumentInput): Promis
       .update(profiles)
       .set(draft.type === "devis" ? { nextDevisNumber: seq + 1 } : { nextFactureNumber: seq + 1 })
       .where(eq(profiles.userId, userId));
+    const renderSettings = {
+      customization: docSettingsOf(p.documentSettings),
+      theme: themeFor(brandOf({ brand: p.brand } as typeof profiles.$inferSelect), draft.type),
+    };
     const [row] = await tx
       .insert(documents)
-      .values({ userId, type: draft.type, numero, ...values })
+      .values({ userId, type: draft.type, numero, ...values, renderSettings })
       .returning({ id: documents.id, numero: documents.numero });
     return { ok: true as const, ...row };
   });

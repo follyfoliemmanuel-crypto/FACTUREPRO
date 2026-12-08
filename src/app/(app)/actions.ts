@@ -4,10 +4,12 @@ import { userWithAccessOrNull } from "@/lib/auth/session";
 import { deleteObjectB2, StorageError, uploadForUserB2 } from "@/lib/storage/b2";
 import { deleteClient, saveClient, type Client, type ClientErrors } from "@/lib/data/clients";
 import { convertDevisToFacture, deleteDocument, saveDocument, setDocumentStatus, type DocumentInput, type SaveResult } from "@/lib/data/documents";
-import { saveBrand, saveCompany, setLogo, companyOf } from "@/lib/data/profile";
+import { saveBrand, saveCompany, saveDocumentSettings, setLogo, companyOf } from "@/lib/data/profile";
 import { deleteExpense, saveExpense, type ExpenseInput } from "@/lib/data/expenses";
 import { addDocumentPayment, deleteDocumentPayment, type PaymentInput } from "@/lib/data/payments";
 import type { CompanyErrors } from "@/lib/company";
+import { DEFAULT_DOCUMENT_CUSTOMIZATION, parseDocumentCustomization, type DocumentCustomization } from "@/lib/documents/customization";
+import { addCustomUnit } from "@/lib/data/custom-units";
 
 /**
  * Actions de l'espace de travail. L'identité vient TOUJOURS de la session
@@ -31,6 +33,33 @@ export async function saveBrandAction(brand: unknown): Promise<{ ok: true } | { 
   const me = await userWithAccessOrNull();
   if (!me) return DENIED;
   await saveBrand(me.user.id, brand);
+  return { ok: true };
+}
+
+export async function saveDocumentSettingsAction(settings: DocumentCustomization): Promise<{ ok: true } | { ok: false; error: string }> {
+  const me = await userWithAccessOrNull();
+  if (!me) return DENIED;
+  await saveDocumentSettings(me.user.id, settings);
+  revalidatePath("/entreprise/personnalisation");
+  revalidatePath("/documents");
+  return { ok: true };
+}
+
+export async function resetDocumentSettingsAction(): Promise<{ ok: true } | { ok: false; error: string }> {
+  const me = await userWithAccessOrNull();
+  if (!me) return DENIED;
+  await saveDocumentSettings(me.user.id, DEFAULT_DOCUMENT_CUSTOMIZATION);
+  revalidatePath("/entreprise/personnalisation");
+  revalidatePath("/documents");
+  return { ok: true };
+}
+
+export async function addCustomUnitAction(name: string): Promise<{ ok: boolean; error?: string }> {
+  const me = await userWithAccessOrNull();
+  if (!me) return DENIED;
+  const r = await addCustomUnit(me.user.id, name);
+  if (!r.ok) return { ok: false, error: r.error };
+  revalidatePath("/entreprise/personnalisation");
   return { ok: true };
 }
 

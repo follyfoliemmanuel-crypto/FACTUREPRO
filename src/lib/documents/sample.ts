@@ -8,7 +8,7 @@ import { todayIso } from "../format";
  */
 export function sampleDraft(type: DocumentType): DocumentDraft {
   const items = [
-    { id: "s1", description: "Main d'œuvre — installation complète", quantity: 1, unitPrice: 45000 },
+    { id: "s1", description: "Main d'œuvre — installation complète", quantity: 1, unit: "h", unitPrice: 45000 },
     { id: "s2", description: "Fournitures et matériel", quantity: 3, unitPrice: 12500 },
     { id: "s3", description: "Déplacement", quantity: 1, unitPrice: 5000 },
   ];

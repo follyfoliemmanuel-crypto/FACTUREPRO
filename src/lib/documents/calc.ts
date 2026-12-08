@@ -11,11 +11,14 @@ export const MAX_AMOUNT = 999_999_999_999; // garde-fou (< Number.MAX_SAFE_INTEG
 export const MAX_QUANTITY = 1_000_000;
 export const MAX_LINES = 200;
 
-export function lineTotal(item: Pick<LineItem, "quantity" | "unitPrice">): number {
+export function lineTotal(item: Pick<LineItem, "quantity" | "unitPrice"> & Partial<Pick<LineItem, "lineDiscount">>): number {
   const q = Number.isFinite(item.quantity) ? item.quantity : 0;
   const p = Number.isFinite(item.unitPrice) ? item.unitPrice : 0;
   // Quantité à 2 décimales max : calcul en centièmes pour éviter les erreurs flottantes.
-  return Math.round((Math.round(q * 100) * Math.round(p)) / 100);
+  const gross = Math.round((Math.round(q * 100) * Math.round(p)) / 100);
+  const rawDiscount = Number.isFinite(item.lineDiscount) ? Number(item.lineDiscount) : 0;
+  const discount = Math.max(0, Math.min(gross, Math.round(rawDiscount)));
+  return Math.max(0, gross - discount);
 }
 
 export function computeTotals(items: LineItem[], discount: number): Totals {
@@ -49,6 +52,14 @@ export function validateDraft(draft: DocumentDraft): DraftErrors {
     else if (it.quantity > MAX_QUANTITY) errors[`${key}.quantity`] = "Quantité trop élevée.";
     if (!Number.isInteger(it.unitPrice) || it.unitPrice < 0) errors[`${key}.unitPrice`] = "Prix invalide.";
     else if (it.unitPrice > MAX_AMOUNT) errors[`${key}.unitPrice`] = "Prix trop élevé.";
+    if (it.reference && it.reference.length > 80) errors[`${key}.reference`] = "Référence trop longue (80 caractères max).";
+    if (it.details && it.details.length > 1000) errors[`${key}.details`] = "Description trop longue (1000 caractères max).";
+    if (it.unit && it.unit.trim().length > 40) errors[`${key}.unit`] = "Unité trop longue (40 caractères max).";
+    if (it.lineDiscount !== undefined && it.lineDiscount !== null) {
+      const gross = Number.isFinite(it.quantity) && Number.isFinite(it.unitPrice) ? Math.round(it.quantity * it.unitPrice) : 0;
+      if (!Number.isInteger(it.lineDiscount) || it.lineDiscount < 0) errors[`${key}.lineDiscount`] = "Remise de ligne invalide.";
+      else if (it.lineDiscount > gross) errors[`${key}.lineDiscount`] = "La remise dépasse le montant de la ligne.";
+    }
   });
 
   const totals = computeTotals(draft.items, draft.discount);

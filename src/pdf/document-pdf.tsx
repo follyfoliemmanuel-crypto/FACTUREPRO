@@ -8,16 +8,19 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { DocumentTheme } from "@/lib/brand/types";
 import type { CompanyInfo, DocumentDraft, Totals } from "@/lib/documents/types";
+import type { DocumentCustomization } from "@/lib/documents/customization";
 import { DOCUMENT_LABEL } from "@/lib/documents/types";
 import { formatAmount, formatDateLong, formatFCFA, formatQuantity } from "@/lib/format";
 import { amountInWordsFCFA } from "@/lib/amount-in-words";
 import { normalizeTogoPhone } from "@/lib/phone";
+import { unitDisplay } from "@/lib/documents/units";
 
 export interface DocumentPdfProps {
   draft: DocumentDraft;
   company: CompanyInfo;
   theme: DocumentTheme;
   totals: Totals;
+  customization?: DocumentCustomization;
 }
 
 const displayPhone = (raw: string) => {
@@ -25,7 +28,7 @@ const displayPhone = (raw: string) => {
   return p.ok ? p.display : raw;
 };
 
-function makeStyles(t: DocumentTheme) {
+function makeStyles(t: DocumentTheme, c?: DocumentCustomization) {
   const p = t.palette;
   const pad = t.pagePadding;
   return StyleSheet.create({
@@ -33,7 +36,7 @@ function makeStyles(t: DocumentTheme) {
       backgroundColor: p.background,
       color: p.text,
       fontFamily: t.fonts.body,
-      fontSize: 9.5,
+      fontSize: c?.bodyFontSize ?? 9.5,
       lineHeight: 1.4,
       paddingTop: pad,
       paddingHorizontal: pad,
@@ -65,7 +68,7 @@ function makeStyles(t: DocumentTheme) {
     titleBlock: { alignItems: "flex-end" },
     title: {
       fontFamily: t.fonts.heading,
-      fontSize: t.title.size,
+      fontSize: c?.titleSize ?? t.title.size,
       letterSpacing: t.title.letterSpacing,
       color: t.title.color,
     },
@@ -154,19 +157,54 @@ function makeStyles(t: DocumentTheme) {
   });
 }
 
-export function DocumentPdf({ draft, company, theme, totals }: DocumentPdfProps) {
-  const s = makeStyles(theme);
-  const p = theme.palette;
+function applyCustomization(theme: DocumentTheme, c?: DocumentCustomization): DocumentTheme {
+  if (!c) return theme;
+  const heading = c.fontFamily === "Times-Roman" ? "Times-Roman" : c.fontFamily === "Courier" ? "Courier" : "Helvetica";
+  const headingBold = c.fontFamily === "Times-Roman" ? "Times-Bold" : c.fontFamily === "Courier" ? "Courier-Bold" : "Helvetica-Bold";
+  return {
+    ...theme,
+    fonts: { heading, headingBold, body: heading, bodyBold: headingBold },
+    title: { ...theme.title, size: c.titleSize },
+    pagePadding: c.margins,
+    sectionGap: c.spacing,
+  };
+}
+
+export function DocumentPdf({ draft, company, theme, totals, customization }: DocumentPdfProps) {
+  const effectiveTheme = applyCustomization(theme, customization);
+  const s = makeStyles(effectiveTheme, customization);
+  const p = effectiveTheme.palette;
   const label = DOCUMENT_LABEL[draft.type];
-  const titleText = theme.title.uppercase ? label.toUpperCase() : label;
+  const titleText =
+    customization?.documentTitle?.trim() || (effectiveTheme.title.uppercase ? label.toUpperCase() : label);
   const companyName = company.name.trim() || "Votre entreprise";
+  const showLogo = customization ? customization.showLogo && customization.blocks.logo : true;
+  const showCompany = customization ? customization.showCompany && customization.blocks.companyHeader : true;
+  const showClient = customization ? customization.showClient && customization.blocks.client : true;
+  const showDocumentInfo = customization ? customization.showDocumentInfo && customization.blocks.documentInfo : true;
+  const logoSize = customization?.logoSize ?? 90;
+  const logoPosition = customization?.logoPosition ?? "left";
+  const logoMargin = logoPosition === "right" ? { marginLeft: "auto" } : logoPosition === "center" ? { marginLeft: "auto", marginRight: "auto" } : { marginRight: 12 };
+  const blocks = customization?.blocks;
+  const showReference = blocks?.reference ?? false;
+  const showDescription = blocks?.description ?? true;
+  const showDetails = blocks?.details ?? false;
+  const showQuantity = blocks?.quantity ?? true;
+  const showUnit = blocks?.unit ?? true;
+  const showUnitPrice = blocks?.unitPrice ?? true;
+  const showLineDiscount = blocks?.discount ?? false;
+  const showLineTotal = blocks?.totalColumn ?? true;
+  const showItems = blocks?.items ?? true;
+  const showSubtotal = blocks?.subtotal ?? true;
+  const showDiscounts = blocks?.discounts ?? true;
+  const showTotal = blocks?.total ?? true;
   const totalById = new Map(totals.lines.map((l) => [l.id, l.total]));
   const contactParts = [company.phone && displayPhone(company.phone), [company.neighborhood, company.city].filter(Boolean).join(", ")].filter(Boolean);
 
   const Meta = ({ color, align = "right" }: { color: string; align?: "right" | "center" }) => (
     <View style={{ alignItems: align === "right" ? "flex-end" : "center" }}>
       {draft.numero ? (
-        <Text style={[s.metaLine, { color, fontFamily: theme.fonts.bodyBold }]}>N° {draft.numero}</Text>
+        <Text style={[s.metaLine, { color, fontFamily: effectiveTheme.fonts.bodyBold }]}>N° {draft.numero}</Text>
       ) : (
         <Text style={[s.draftTag, { color, borderColor: color }]}>BROUILLON · numéro attribué à l&apos;enregistrement</Text>
       )}
@@ -175,233 +213,306 @@ export function DocumentPdf({ draft, company, theme, totals }: DocumentPdfProps)
     </View>
   );
 
-  const Logo = () => (company.logoUrl ? <Image src={company.logoUrl} style={s.logo} /> : null);
+  const Logo = () =>
+    showLogo && company.logoUrl ? (
+      <Image src={company.logoUrl} style={[s.logo, { maxWidth: logoSize, maxHeight: logoSize * 0.72 }]} />
+    ) : null;
 
   return (
     <Document title={`${label} ${draft.numero ?? "brouillon"} — ${companyName}`} author={companyName} creator="FACTURE PRO" producer="FACTURE PRO" language="fr">
       <Page size="A4" style={s.page}>
         {/* EN-TÊTE */}
-        {theme.header === "band" && (
+        {effectiveTheme.header === "band" && (
           <>
             <View style={s.band}>
               <View style={s.companyBlock}>
-                {company.logoUrl && (
-                  <View style={s.bandLogoBox}>
-                    <Image src={company.logoUrl} style={{ maxWidth: 70, maxHeight: 48, objectFit: "contain" }} />
+                {showLogo && company.logoUrl && (
+                  <View style={[s.bandLogoBox, logoMargin]}>
+                    <Image src={company.logoUrl} style={{ maxWidth: logoSize * 0.78, maxHeight: logoSize * 0.54, objectFit: "contain" }} />
                   </View>
                 )}
                 <View>
-                  <Text style={[s.companyName, { color: p.onPrimary }]}>{companyName}</Text>
-                  {company.slogan ? <Text style={[s.slogan, { color: p.onPrimary }]}>{company.slogan}</Text> : null}
-                  {contactParts.length > 0 && <Text style={[s.contact, { color: p.onPrimary }]}>{contactParts.join("  ·  ")}</Text>}
+                  <Text style={[s.companyName, { color: p.onPrimary }]}>{showCompany ? companyName : ""}</Text>
+                  {showCompany && company.slogan ? <Text style={[s.slogan, { color: p.onPrimary }]}>{company.slogan}</Text> : null}
+                  {showCompany && contactParts.length > 0 && <Text style={[s.contact, { color: p.onPrimary }]}>{contactParts.join("  ·  ")}</Text>}
                 </View>
               </View>
               <View style={s.titleBlock}>
                 <Text style={s.title}>{titleText}</Text>
-                <Meta color={p.onPrimary} />
+                {showDocumentInfo && <Meta color={p.onPrimary} />}
               </View>
             </View>
-            {theme.accentBar && <View style={s.accentBar} />}
+            {effectiveTheme.accentBar && <View style={s.accentBar} />}
           </>
         )}
 
-        {theme.header === "structured" && (
+        {effectiveTheme.header === "structured" && (
           <>
             <View style={s.headerRow}>
               <View style={s.companyBlock}>
-                {company.logoUrl && (
-                  <View style={{ marginRight: 12 }}>
+                {showLogo && company.logoUrl && (
+                  <View style={logoMargin}>
                     <Logo />
                   </View>
                 )}
                 <View>
-                  <Text style={[s.companyName, { color: p.text }]}>{companyName}</Text>
-                  {company.slogan ? <Text style={[s.slogan, { color: p.textMuted }]}>{company.slogan}</Text> : null}
-                  {contactParts.map((c) => (
+                  <Text style={[s.companyName, { color: p.text }]}>{showCompany ? companyName : ""}</Text>
+                  {showCompany && company.slogan ? <Text style={[s.slogan, { color: p.textMuted }]}>{company.slogan}</Text> : null}
+                  {showCompany ? contactParts.map((c) => (
                     <Text key={c} style={[s.contact, { color: p.textMuted }]}>
                       {c}
                     </Text>
-                  ))}
+                  )) : null}
                 </View>
               </View>
               <View style={s.titleBlock}>
                 <Text style={s.title}>{titleText}</Text>
-                <Meta color={p.text} />
+                {showDocumentInfo && <Meta color={p.text} />}
               </View>
             </View>
-            {theme.accentBar && <View style={s.accentBar} />}
+            {effectiveTheme.accentBar && <View style={s.accentBar} />}
           </>
         )}
 
-        {theme.header === "split" && (
+        {effectiveTheme.header === "split" && (
           <>
             <View style={s.headerRow}>
               <View style={s.companyBlock}>
-                {company.logoUrl && (
-                  <View style={{ marginRight: 12 }}>
+                {showLogo && company.logoUrl && (
+                  <View style={logoMargin}>
                     <Logo />
                   </View>
                 )}
                 <View>
-                  <Text style={[s.companyName, { color: p.text }]}>{companyName}</Text>
-                  {company.slogan ? <Text style={[s.slogan, { color: p.textMuted }]}>{company.slogan}</Text> : null}
-                  {contactParts.map((c) => (
+                  <Text style={[s.companyName, { color: p.text }]}>{showCompany ? companyName : ""}</Text>
+                  {showCompany && company.slogan ? <Text style={[s.slogan, { color: p.textMuted }]}>{company.slogan}</Text> : null}
+                  {showCompany ? contactParts.map((c) => (
                     <Text key={c} style={[s.contact, { color: p.textMuted }]}>
                       {c}
                     </Text>
-                  ))}
+                  )) : null}
                 </View>
               </View>
               <View style={s.splitBox}>
                 <Text style={[s.title, { color: p.onPrimary }]}>{titleText}</Text>
-                <Meta color={p.onPrimary} />
+                {showDocumentInfo && <Meta color={p.onPrimary} />}
               </View>
             </View>
-            {theme.accentBar && <View style={s.accentBar} />}
+            {effectiveTheme.accentBar && <View style={s.accentBar} />}
           </>
         )}
 
-        {theme.header === "stamp" && (
+        {effectiveTheme.header === "stamp" && (
           <>
             <View style={s.headerRow}>
               <View style={s.companyBlock}>
-                {company.logoUrl && (
-                  <View style={{ marginRight: 12 }}>
+                {showLogo && company.logoUrl && (
+                  <View style={logoMargin}>
                     <Logo />
                   </View>
                 )}
                 <View>
-                  <Text style={[s.companyName, { color: p.text }]}>{companyName}</Text>
-                  {company.slogan ? <Text style={[s.slogan, { color: p.textMuted }]}>{company.slogan}</Text> : null}
-                  {contactParts.map((c) => (
+                  <Text style={[s.companyName, { color: p.text }]}>{showCompany ? companyName : ""}</Text>
+                  {showCompany && company.slogan ? <Text style={[s.slogan, { color: p.textMuted }]}>{company.slogan}</Text> : null}
+                  {showCompany ? contactParts.map((c) => (
                     <Text key={c} style={[s.contact, { color: p.textMuted }]}>
                       {c}
                     </Text>
-                  ))}
+                  )) : null}
                 </View>
               </View>
               <View style={s.stampBox}>
                 <Text style={s.title}>{titleText}</Text>
-                <Meta color={p.textMuted} />
+                {showDocumentInfo && <Meta color={p.textMuted} />}
               </View>
             </View>
-            {theme.accentBar && <View style={s.accentBar} />}
+            {effectiveTheme.accentBar && <View style={s.accentBar} />}
           </>
         )}
 
-        {theme.header === "minimal" && (
+        {effectiveTheme.header === "minimal" && (
           <View style={s.minimalHeader}>
-            {company.logoUrl && (
+            {showLogo && company.logoUrl && (
               <View style={{ marginBottom: 10 }}>
                 <Logo />
               </View>
             )}
-            <Text style={{ fontFamily: theme.fonts.heading, fontSize: 16, letterSpacing: 1.5, color: p.text }}>{companyName}</Text>
-            {company.slogan ? <Text style={[s.slogan, { color: p.textMuted, fontFamily: "Helvetica-Oblique" }]}>{company.slogan}</Text> : null}
-            {contactParts.length > 0 && <Text style={[s.contact, { color: p.textMuted }]}>{contactParts.join("   ·   ")}</Text>}
+            <Text style={{ fontFamily: effectiveTheme.fonts.heading, fontSize: 16, letterSpacing: 1.5, color: p.text }}>{showCompany ? companyName : ""}</Text>
+            {showCompany && company.slogan ? <Text style={[s.slogan, { color: p.textMuted, fontFamily: "Helvetica-Oblique" }]}>{company.slogan}</Text> : null}
+            {showCompany && contactParts.length > 0 && <Text style={[s.contact, { color: p.textMuted }]}>{contactParts.join("   ·   ")}</Text>}
             <View style={[s.hairline, { alignSelf: "stretch" }]} />
             <Text style={s.title}>{titleText}</Text>
             <View style={{ marginTop: 4 }}>
-              <Meta color={p.textMuted} align="center" />
+              {showDocumentInfo && <Meta color={p.textMuted} align="center" />}
             </View>
           </View>
         )}
 
         {/* CLIENT */}
-        <View style={s.boxes}>
-          <View style={s.box}>
-            <Text style={s.boxLabel}>{draft.type === "devis" ? "DEVIS ÉTABLI POUR" : "FACTURÉ À"}</Text>
-            <Text style={s.boxStrong}>{draft.client.name.trim() || "—"}</Text>
-            {draft.client.phone ? <Text style={{ color: p.textMuted }}>{displayPhone(draft.client.phone)}</Text> : null}
-            {draft.client.neighborhood ? <Text style={{ color: p.textMuted }}>{draft.client.neighborhood}</Text> : null}
+        {showClient && (
+          <View style={s.boxes}>
+            <View style={s.box}>
+              <Text style={s.boxLabel}>{customization?.clientLabel?.trim() || (draft.type === "devis" ? "Devis établi pour" : "Facturé à")}</Text>
+              <Text style={s.boxStrong}>{draft.client.name.trim() || "—"}</Text>
+              {draft.client.phone ? <Text style={{ color: p.textMuted }}>{displayPhone(draft.client.phone)}</Text> : null}
+              {draft.client.neighborhood ? <Text style={{ color: p.textMuted }}>{draft.client.neighborhood}</Text> : null}
+            </View>
           </View>
-        </View>
+        )}
 
         {/* TABLEAU */}
-        <View style={s.thead}>
-          <Text style={[s.th, s.cDesc]}>DÉSIGNATION</Text>
-          <Text style={[s.th, s.cQty]}>QTÉ</Text>
-          <Text style={[s.th, s.cPrice]}>PRIX UNIT.</Text>
-          <Text style={[s.th, s.cTotal]}>TOTAL</Text>
-        </View>
-        {draft.items.map((it, i) => (
-          <View
-            key={it.id}
-            wrap={false}
-            style={[s.tr, theme.table.rowAltBg && i % 2 === 1 ? { backgroundColor: theme.table.rowAltBg } : {}]}
-          >
-            <Text style={[s.td, s.cDesc]}>{it.description}</Text>
-            <Text style={[s.td, s.cQty]}>{formatQuantity(it.quantity)}</Text>
-            <Text style={[s.td, s.cPrice]}>{formatAmount(it.unitPrice)}</Text>
-            <Text style={[s.td, s.cTotal, { fontFamily: theme.fonts.bodyBold }]}>{formatAmount(totalById.get(it.id) ?? 0)}</Text>
-          </View>
-        ))}
-
+        {showItems && (
+          <>
+            <View style={s.thead}>
+              {showReference && <Text style={[s.th, { width: 56 }]}>Référence</Text>}
+              {(showDescription || (!showDetails && !showDescription)) && (
+                <Text style={[s.th, s.cDesc]}>{customization?.itemsLabel?.trim() || "Désignation"}</Text>
+              )}
+              {showDetails && <Text style={[s.th, s.cDesc]}>Description</Text>}
+              {showQuantity && <Text style={[s.th, { width: 46, textAlign: "right" }]}>Qté</Text>}
+              {showUnit && <Text style={[s.th, { width: 44 }]}>Unité</Text>}
+              {showUnitPrice && <Text style={[s.th, { width: 68, textAlign: "right" }]}>Prix unit.</Text>}
+              {showLineDiscount && <Text style={[s.th, { width: 56, textAlign: "right" }]}>Remise</Text>}
+              {showLineTotal && <Text style={[s.th, { width: 76, textAlign: "right" }]}>Total</Text>}
+            </View>
+            {draft.items.map((it, i) => (
+              <View
+                key={it.id}
+                wrap={false}
+                style={[s.tr, effectiveTheme.table.rowAltBg && i % 2 === 1 ? { backgroundColor: effectiveTheme.table.rowAltBg } : {}]}
+              >
+                {showReference && <Text style={[s.td, { width: 56 }]}>{it.reference ?? ""}</Text>}
+                {(showDescription || (!showDetails && !showDescription)) && (
+                  <Text style={[s.td, s.cDesc]}>{showDescription ? it.description : ""}</Text>
+                )}
+                {showDetails && <Text style={[s.td, s.cDesc]}>{it.details ?? ""}</Text>}
+                {showQuantity && <Text style={[s.td, { width: 46, textAlign: "right" }]}>{formatQuantity(it.quantity)}</Text>}
+                {showUnit && <Text style={[s.td, { width: 44 }]}>{unitDisplay(it.unit)}</Text>}
+                {showUnitPrice && <Text style={[s.td, { width: 68, textAlign: "right" }]}>{formatAmount(it.unitPrice)}</Text>}
+                {showLineDiscount && <Text style={[s.td, { width: 56, textAlign: "right" }]}>{formatAmount(it.lineDiscount ?? 0)}</Text>}
+                {showLineTotal && (
+                  <Text style={[s.td, { width: 76, textAlign: "right" }, { fontFamily: effectiveTheme.fonts.bodyBold }]}>
+                    {formatAmount(totalById.get(it.id) ?? 0)}
+                  </Text>
+                )}
+              </View>
+            ))}
+          </>
+        )}
         {/* TOTAUX */}
         <View style={s.totalsWrap} wrap={false}>
           <View style={s.words}>
             <Text>
               {draft.type === "devis" ? "Arrêté le présent devis" : "Arrêtée la présente facture"} à la somme de :
             </Text>
-            <Text style={{ fontFamily: theme.fonts.bodyBold, color: p.text, marginTop: 2 }}>
+            <Text style={{ fontFamily: effectiveTheme.fonts.bodyBold, color: p.text, marginTop: 2 }}>
               {capitalize(amountInWordsFCFA(totals.total))}.
             </Text>
           </View>
           <View style={s.totals}>
-            <View style={s.totalLine}>
-              <Text style={{ color: p.textMuted }}>Sous-total</Text>
-              <Text>{formatFCFA(totals.subtotal)}</Text>
-            </View>
-            {totals.discount > 0 && (
+            {showSubtotal && (
+              <View style={s.totalLine}>
+                <Text style={{ color: p.textMuted }}>Sous-total</Text>
+                <Text>{formatFCFA(totals.subtotal)}</Text>
+              </View>
+            )}
+            {showDiscounts && totals.discount > 0 && (
               <View style={s.totalLine}>
                 <Text style={{ color: p.textMuted }}>Remise</Text>
                 <Text>-{formatFCFA(totals.discount)}</Text>
               </View>
             )}
-            <View style={s.grand}>
-              <Text style={s.grandLabel}>{draft.type === "devis" ? "TOTAL DU DEVIS" : "TOTAL À PAYER"}</Text>
-              <Text style={s.grandValue}>{formatFCFA(totals.total)}</Text>
-            </View>
+            {showTotal && (
+              <View style={s.grand}>
+                <Text style={s.grandLabel}>{customization?.totalLabel?.trim() || (draft.type === "devis" ? "TOTAL DU DEVIS" : "TOTAL À PAYER")}</Text>
+                <Text style={s.grandValue}>{formatFCFA(totals.total)}</Text>
+              </View>
+            )}
           </View>
         </View>
 
-        {/* PAIEMENT MOBILE */}
-        {(company.floozNumber || company.tmoneyNumber) && (
-          <View style={[s.section, s.box, { flex: 0 }]} wrap={false}>
-            <Text style={s.boxLabel}>PAIEMENT MOBILE</Text>
-            <View style={s.row}>
-              {company.floozNumber ? (
-                <Text style={{ marginRight: 18 }}>
-                  <Text style={{ fontFamily: theme.fonts.bodyBold }}>Flooz : </Text>
-                  {displayPhone(company.floozNumber)}
-                </Text>
-              ) : null}
-              {company.tmoneyNumber ? (
-                <Text>
-                  <Text style={{ fontFamily: theme.fonts.bodyBold }}>TMoney : </Text>
-                  {displayPhone(company.tmoneyNumber)}
-                </Text>
-              ) : null}
-            </View>
+        {/* SECTIONS PERSONNALISÉES ET FIN DE DOCUMENT */}
+        {(customization?.sectionOrder ?? ["paymentMobile", "payment", "notes", "paymentTerms", "signature", "custom"]).map((sectionId) => {
+          if (sectionId === "paymentMobile") {
+            if (!(company.floozNumber || company.tmoneyNumber)) return null;
+            return (
+              <View key={sectionId} style={[s.section, s.box, { flex: 0 }]} wrap={false}>
+                <Text style={s.boxLabel}>Paiement mobile</Text>
+                <View style={s.row}>
+                  {company.floozNumber ? (
+                    <Text style={{ marginRight: 18 }}>
+                      <Text style={{ fontFamily: effectiveTheme.fonts.bodyBold }}>Flooz : </Text>
+                      {displayPhone(company.floozNumber)}
+                    </Text>
+                  ) : null}
+                  {company.tmoneyNumber ? (
+                    <Text>
+                      <Text style={{ fontFamily: effectiveTheme.fonts.bodyBold }}>TMoney : </Text>
+                      {displayPhone(company.tmoneyNumber)}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            );
+          }
+          if (sectionId === "notes") {
+            if (!draft.notes.trim() && !customization?.note?.trim()) return null;
+            return (
+              <View key={sectionId} style={[s.section, s.box, { flex: 0 }]}>
+                <Text style={s.boxLabel}>Notes</Text>
+                {draft.notes.trim() ? <Text>{draft.notes.trim()}</Text> : null}
+                {customization?.note?.trim() ? <Text style={{ marginTop: draft.notes.trim() ? 4 : 0 }}>{customization.note.trim()}</Text> : null}
+              </View>
+            );
+          }
+          if (sectionId === "paymentTerms" || sectionId === "payment") {
+            const paymentTerms = customization?.paymentTerms?.trim();
+            const showPaymentTerms = customization?.blocks.paymentTerms ?? Boolean(paymentTerms);
+            if (!showPaymentTerms || !paymentTerms) return null;
+            return (
+              <View key={sectionId} style={[s.section, s.box, { flex: 0 }]} wrap={false}>
+                <Text style={s.boxLabel}>Conditions de paiement</Text>
+                <Text>{paymentTerms}</Text>
+              </View>
+            );
+          }
+          if (sectionId === "signature") {
+            if (!customization?.blocks.signature) return null;
+            return (
+              <View key={sectionId} style={[s.section, { marginTop: 24 }]} wrap={false}>
+                <View style={{ width: 210, marginLeft: "auto", marginTop: 24, borderTopWidth: 0.75, borderColor: p.textMuted, paddingTop: 5 }}>
+                  <Text style={{ textAlign: "center", color: p.textMuted }}>Signature</Text>
+                </View>
+              </View>
+            );
+          }
+          if (sectionId === "custom") {
+            const fields = (customization?.customFields ?? []).filter((f) => f.label || f.value);
+            if (!fields.length) return null;
+            return (
+              <View key={sectionId} style={[s.section, s.box, { flex: 0 }]}>
+                <Text style={s.boxLabel}>Informations complémentaires</Text>
+                {fields.map((field) => (
+                  <Text key={field.id}>
+                    <Text style={{ fontFamily: effectiveTheme.fonts.bodyBold }}>{field.label}{field.label ? " : " : ""}</Text>
+                    {field.value}
+                  </Text>
+                ))}
+              </View>
+            );
+          }
+          return null;
+        })}
+        {/* PIED DE PAGE (répété sur chaque page) */}
+        {(customization?.blocks.footer ?? true) && (
+          <View style={s.footer} fixed>
+            <Text>
+              {customization?.footerText?.trim() || companyName}
+              {!customization?.footerText?.trim() && company.phone ? ` · ${displayPhone(company.phone)}` : ""}
+            </Text>
+            <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} / ${totalPages}`} />
           </View>
         )}
-
-        {/* NOTES */}
-        {draft.notes.trim() ? (
-          <View style={[s.section, s.box, { flex: 0 }]}>
-            <Text style={s.boxLabel}>NOTES</Text>
-            <Text>{draft.notes.trim()}</Text>
-          </View>
-        ) : null}
-
-        {/* PIED DE PAGE (répété sur chaque page) */}
-        <View style={s.footer} fixed>
-          <Text>
-            {companyName}
-            {company.phone ? ` · ${displayPhone(company.phone)}` : ""}
-          </Text>
-          <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} / ${totalPages}`} />
-        </View>
       </Page>
     </Document>
   );

@@ -15,6 +15,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { BrandSettings } from "../lib/brand/types";
+import type { DocumentCustomization } from "../lib/documents/customization";
 import type { DocumentClient, LineItem } from "../lib/documents/types";
 import { user } from "./auth-schema";
 
@@ -44,6 +45,7 @@ export const profiles = fp.table(
     slogan: text("slogan").notNull().default(""),
     logoKey: text("logo_key"),
     brand: jsonb("brand").$type<BrandSettings | null>(),
+    documentSettings: jsonb("document_settings").$type<DocumentCustomization | null>(),
     nextDevisNumber: integer("next_devis_number").notNull().default(1),
     nextFactureNumber: integer("next_facture_number").notNull().default(1),
     createdAt: ts("created_at").notNull().defaultNow(),
@@ -89,6 +91,7 @@ export const documents = fp.table(
     /** Recalculé par le serveur à chaque enregistrement (jamais repris du navigateur). */
     total: bigint("total", { mode: "number" }).notNull().default(0),
     notes: text("notes").notNull().default(""),
+    renderSettings: jsonb("render_settings").$type<Record<string, unknown> | null>(),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
@@ -272,6 +275,17 @@ export const guideProgress = fp.table("guide_progress", {
   lastStep: integer("last_step").notNull().default(0),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
+
+export const customUnits = fp.table(
+  "custom_units",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("custom_units_user_name_key").on(t.userId, t.name), index("custom_units_user_idx").on(t.userId, t.name)],
+);
 
 export const activationCodeSends = fp.table(
   "activation_code_sends",

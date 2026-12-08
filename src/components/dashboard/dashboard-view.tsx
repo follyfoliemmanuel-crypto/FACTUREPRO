@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Circle, FilePlus2, FileText, Palette, Receipt, Store } from "lucide-react";
+import { ArrowRight, CheckCircle2, Circle, FilePlus2, FileText, ImagePlus, Palette, Receipt, Store } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useWorkspace } from "@/lib/workspace/workspace-context";
@@ -65,6 +65,25 @@ export function DashboardView({ stats }: { stats: DashboardStats }) {
           </CardContent>
         </Card>
       )}
+
+      <Card className="border-border/70 shadow-card">
+        <CardContent className="flex items-center gap-4 p-4 sm:p-5">
+          <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white p-2">
+            {company.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={company.logoThumbUrl ?? company.logoUrl} alt={`Logo ${company.name || "entreprise"}`} className="max-h-full max-w-full object-contain" />
+            ) : (
+              <ImagePlus className="size-7 text-muted-foreground" aria-hidden />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-display text-lg font-bold">{company.name || "Votre entreprise"}</p>
+            <p className="mt-1 text-sm text-muted-foreground">Identité visuelle appliquée à vos devis et factures.</p>
+            <Link href="/entreprise" className="mt-2 inline-flex text-sm font-semibold text-primary hover:underline">Mon entreprise</Link>
+          </div>
+          <Link href="/entreprise/design" className="hidden shrink-0 rounded-lg border px-3 py-2 text-sm font-semibold hover:bg-secondary sm:block">Personnaliser</Link>
+        </CardContent>
+      </Card>
 
       <section aria-labelledby="stats-title" className="space-y-3">
         <h2 id="stats-title" className="font-display text-lg font-bold">

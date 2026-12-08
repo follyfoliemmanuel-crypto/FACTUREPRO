@@ -3,9 +3,10 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { profiles } from "@/db/schema";
 import { defaultBrandSettings, parseBrandSettings, type BrandSettings } from "@/lib/brand";
+import { parseDocumentCustomization } from "@/lib/documents/customization";
 import { sanitizeCompany, validateCompany, type CompanyErrors } from "@/lib/company";
 import type { CompanyInfo } from "@/lib/documents/types";
-import { presignGetObjectB2 } from "@/lib/storage/b2";
+// B2 reads go through the secure /api/company-logo route.
 
 export type Profile = typeof profiles.$inferSelect;
 
@@ -28,13 +29,9 @@ export async function companyOf(p: Profile): Promise<CompanyInfo> {
   let logoUrl: string | null = null;
   let logoThumbUrl: string | null = null;
   if (p.logoKey) {
-    try {
-      // Use same presigned URL for both; expiry 1h is fine for short sessions
-      logoUrl = await presignGetObjectB2(p.logoKey, 3600);
-      logoThumbUrl = logoUrl;
-    } catch (e) {
-      console.error("[logo] presign failed", e);
-    }
+    // Route serveur sécurisée stable : pas d'URL signée expirée, bucket privé.
+    logoUrl = `/api/company-logo?v=${encodeURIComponent(p.updatedAt instanceof Date ? p.updatedAt.toISOString() : String(p.updatedAt ?? ""))}`;
+    logoThumbUrl = logoUrl;
   }
   return {
     name: p.companyName,
@@ -80,6 +77,11 @@ export async function saveCompany(
 export async function saveBrand(userId: string, raw: unknown): Promise<void> {
   const brand = parseBrandSettings(raw);
   await db.update(profiles).set({ brand, updatedAt: sql`now()` }).where(eq(profiles.userId, userId));
+}
+
+export async function saveDocumentSettings(userId: string, raw: unknown): Promise<void> {
+  const documentSettings = parseDocumentCustomization(raw);
+  await db.update(profiles).set({ documentSettings, updatedAt: sql`now()` }).where(eq(profiles.userId, userId));
 }
 
 /** Enregistre la nouvelle clé logo ; renvoie l'ancienne clé (à supprimer ensuite sur B2). */
