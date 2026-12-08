@@ -7,6 +7,8 @@ import { SUBSCRIPTION_PRICE_LABEL } from "@/lib/subscription";
 import { redirect } from "next/navigation";
 import { signedInDestination } from "@/lib/auth/session";
 
+export const dynamic = "force-dynamic";
+
 const FEATURES = [
   { icon: FileText, title: "Devis et factures en 30 secondes", text: "Ajoutez vos lignes, le total en FCFA se calcule tout seul." },
   { icon: MessageCircle, title: "Envoi sur WhatsApp", text: "Message prêt pour votre client, PDF à joindre en un geste." },

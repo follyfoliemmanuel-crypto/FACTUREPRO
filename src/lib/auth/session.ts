@@ -58,14 +58,11 @@ export const getCurrent = cache(async (): Promise<Current | null> => {
 
 /**
  * Pour les pages publiques (accueil, connexion) : la session si elle est valide,
- * sinon null. Une panne temporaire n'empêche pas d'afficher la page publique.
+ * null uniquement si la session est absente. Une panne temporaire de vérification
+ * n'est PAS convertie en session expirée ni en redirection vers /connexion.
  */
 export async function currentOrNull(): Promise<Current | null> {
-  try {
-    return await getCurrent();
-  } catch {
-    return null;
-  }
+  return getCurrent();
 }
 
 /**
