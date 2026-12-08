@@ -6,6 +6,7 @@ import { requireAccess } from "@/lib/auth/session";
 import { companyOf } from "@/lib/data/profile";
 import { getDocument } from "@/lib/data/documents";
 import { PaymentReceiptPdf } from "@/pdf/payment-receipt";
+import { pdfLogoDataUriFromB2 } from "@/pdf/logo-server";
 import { isUuid } from "@/lib/data/clients";
 
 export const runtime = "nodejs";
@@ -34,6 +35,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const paidBefore = before?.paid ?? 0;
   const remainingAfter = Math.max(0, doc.total - paidBefore - payment.amount);
   const company = await companyOf(profile);
+  if (profile.logoKey) {
+    try {
+      company.logoUrl = await pdfLogoDataUriFromB2(profile.logoKey);
+      company.logoThumbUrl = company.logoUrl;
+    } catch (e) {
+      console.error("[receipt] logo B2 non chargé", e);
+      company.logoUrl = null; // ne pas transmettre une URL relative/expirée au renderer serveur
+      company.logoThumbUrl = null;
+    }
+  }
   const receiptNumber = `REC-${payment.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
 
   const buffer = await renderToBuffer(
