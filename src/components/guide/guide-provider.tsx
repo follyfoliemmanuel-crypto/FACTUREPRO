@@ -3,6 +3,7 @@ import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { X, ChevronLeft, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { FIRST_GUIDE_ID, GUIDES, type GuideDef } from "./guides";
 import { loadGuideProgressAction, saveGuideProgressAction, type GuideProgressState } from "@/app/(app)/guide/actions";
 
@@ -165,11 +166,113 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+function clampNumber(value: number, min: number, max: number): number {
+  return max < min ? min : Math.max(min, Math.min(value, max));
+}
+
+/** Place la bulle sans la faire chevaucher la cible si un espace haut/bas/côté existe. */
+function computeBubbleLayout(
+  rect: DOMRect | null,
+  vw: number,
+  vh: number,
+  bubbleWidth: number,
+  bubbleHeight: number,
+): {
+  top: number;
+  left: number;
+  maxHeight: number;
+  arrowX: number;
+  arrowSide: "top" | "bottom" | null;
+} {
+  const margin = 12;
+  const gap = 14;
+  const safeTop = vw < 1024 ? 64 : margin;
+  const safeBottom = vw < 640 ? 112 : 88;
+  const maxHeightCap = Math.max(120, Math.min(420, Math.floor(vh * 0.52)));
+  const renderedHeight = Math.min(bubbleHeight || 240, maxHeightCap);
+
+  if (!rect) {
+    const height = Math.min(renderedHeight, Math.max(120, vh - safeTop - safeBottom));
+    return {
+      top: clampNumber((vh - height) / 2, safeTop, vh - safeBottom - height),
+      left: clampNumber((vw - bubbleWidth) / 2, margin, vw - bubbleWidth - margin),
+      maxHeight: maxHeightCap,
+      arrowX: bubbleWidth / 2,
+      arrowSide: null,
+    };
+  }
+
+  const rTop = Math.max(0, rect.top);
+  const rBottom = Math.min(vh, rect.top + rect.height);
+  const rLeft = Math.max(0, rect.left);
+  const rRight = Math.min(vw, rect.left + rect.width);
+  const centerX = rLeft + Math.max(0, rRight - rLeft) / 2;
+  let left = clampNumber(centerX - bubbleWidth / 2, margin, vw - bubbleWidth - margin);
+  let top = safeTop;
+  let maxHeight = maxHeightCap;
+  let arrowSide: "top" | "bottom" | null = "top";
+  let arrowX = bubbleWidth / 2;
+
+  const spaceBelow = vh - safeBottom - rBottom - gap;
+  const spaceAbove = rTop - safeTop - gap;
+
+  if (spaceBelow >= renderedHeight) {
+    top = rBottom + gap;
+    arrowSide = "top";
+  } else if (spaceAbove >= renderedHeight) {
+    top = rTop - gap - renderedHeight;
+    arrowSide = "bottom";
+  } else if (spaceBelow >= spaceAbove && spaceBelow > 0) {
+    // Si la place est juste, réduire la hauteur scrollable interne plutôt que masquer la cible.
+    maxHeight = Math.min(maxHeightCap, spaceBelow);
+    top = rBottom + gap;
+    arrowSide = "top";
+  } else if (spaceAbove > 0) {
+    maxHeight = Math.min(maxHeightCap, spaceAbove);
+    const availableHeight = Math.min(renderedHeight, maxHeight);
+    top = rTop - gap - availableHeight;
+    arrowSide = "bottom";
+  } else {
+    // Écrans très courts / cible très haute : chercher un espace latéral avant le dernier recours.
+    const spaceRight = vw - margin - rRight - gap;
+    const spaceLeft = rLeft - margin - gap;
+    const verticalTop = clampNumber(
+      rTop + rect.height / 2 - renderedHeight / 2,
+      safeTop,
+      vh - safeBottom - renderedHeight,
+    );
+    if (spaceRight >= bubbleWidth) {
+      left = rRight + gap;
+      top = verticalTop;
+      arrowSide = null;
+    } else if (spaceLeft >= bubbleWidth) {
+      left = rLeft - gap - bubbleWidth;
+      top = verticalTop;
+      arrowSide = null;
+    } else {
+      // Impossible d'éviter tout chevauchement dans une très petite zone : garder la bulle dans l'écran.
+      top = clampNumber(verticalTop, safeTop, vh - safeBottom - renderedHeight);
+      arrowSide = null;
+    }
+  }
+
+  arrowX = clampNumber(centerX - left, 20, bubbleWidth - 20);
+  return {
+    top: Math.round(top),
+    left: Math.round(left),
+    maxHeight,
+    arrowX,
+    arrowSide,
+  };
+}
+
 function GuideOverlay() {
   const { open, activeGuide, stepIndex, nextStep, prevStep, endGuide } = useGuide();
   const pathname = usePathname();
   const [rect, setRect] = React.useState<DOMRect | null>(null);
   const [viewport, setViewport] = React.useState({ width: 0, height: 0 });
+  const [bubbleHeight, setBubbleHeight] = React.useState(240);
+  const bubbleRef = React.useRef<HTMLDivElement | null>(null);
 
   const step = activeGuide?.steps[stepIndex];
 
@@ -232,73 +335,107 @@ function GuideOverlay() {
     };
   }, [open, step?.target, stepIndex, pathname]);
 
+  const vw = viewport.width || (typeof window !== "undefined" ? window.innerWidth : 1024);
+  const vh = viewport.height || 800;
+  const bubbleWidth = Math.max(200, Math.min(340, vw - 24));
+
+  React.useLayoutEffect(() => {
+    if (!open || !bubbleRef.current) return;
+    const node = bubbleRef.current;
+    const measured = Math.max(node.getBoundingClientRect().height, node.scrollHeight);
+    if (measured > 0 && Math.abs(measured - bubbleHeight) > 1) setBubbleHeight(measured);
+  }, [open, rect, stepIndex, bubbleHeight, vw, vh, bubbleWidth, step?.id]);
+
   if (!open || !activeGuide || !step) return null;
 
   const total = activeGuide.steps.length;
   const last = stepIndex === total - 1;
   const pct = Math.round(((stepIndex + 1) / total) * 100);
   const spotlightPad = 6;
-  const vw = viewport.width || (typeof window !== "undefined" ? window.innerWidth : 1024);
-  const vh = viewport.height || 800;
-  const bubbleWidth = Math.max(200, Math.min(340, vw - 24));
-  const estimatedHeight = 240;
+  const layout = computeBubbleLayout(rect, vw, vh, bubbleWidth, bubbleHeight);
 
-  // Bulle ancrée au plus près de l'élément, dans la zone visible ; flèche vers la cible.
-  let bubbleLeft = (vw - bubbleWidth) / 2;
-  let bubbleTop = 96;
-  let arrowX = bubbleWidth / 2;
-  let arrowSide: "top" | "bottom" = "top";
-  if (rect) {
-    const centerX = rect.left + rect.width / 2;
-    bubbleLeft = Math.max(12, Math.min(centerX - bubbleWidth / 2, vw - bubbleWidth - 12));
-    const placeBelow = rect.top < vh * 0.5;
-    bubbleTop = placeBelow ? rect.bottom + 14 : rect.top - estimatedHeight - 14;
-    bubbleTop = Math.max(76, Math.min(bubbleTop, Math.max(76, vh - 230)));
-    arrowX = Math.max(20, Math.min(centerX - bubbleLeft, bubbleWidth - 20));
-    arrowSide = placeBelow ? "top" : "bottom";
-  }
+  const close = () => void endGuide(false);
+  const spotTop = rect ? Math.max(4, rect.top - spotlightPad) : 0;
+  const spotLeft = rect ? Math.max(4, rect.left - spotlightPad) : 0;
+  const spotWidth = rect ? Math.min(rect.width + spotlightPad * 2, vw - 8) : 0;
+  const spotHeight = rect ? rect.height + spotlightPad * 2 : 0;
+  const dim = "pointer-events-auto absolute cursor-default bg-black/55";
 
   return (
-    <div className="fixed inset-0 z-[100]" aria-live="polite">
-      {/* Zone cliquable hors spotlight : quitter le guide. */}
-      <button
-        type="button"
-        aria-label="Fermer le tutoriel"
-        className="absolute inset-0 cursor-default bg-black/55"
-        onClick={() => endGuide(false)}
-      />
-      {rect && (
+    <div className={cn("fixed inset-0 z-[100]", rect && "pointer-events-none")} aria-live="polite">
+      {rect ? (
+        <>
+          {/* 4 panneaux sombres ; la zone ciblée reste entièrement libre et au-dessus. */}
+          <button type="button" aria-label="Fermer le tutoriel" className={dim} style={{ top: 0, left: 0, right: 0, height: spotTop }} onClick={close} />
+          <button
+            type="button"
+            aria-label="Fermer le tutoriel"
+            className={dim}
+            style={{ top: spotTop, left: 0, width: spotLeft, height: spotHeight }}
+            onClick={close}
+          />
+          <button
+            type="button"
+            aria-label="Fermer le tutoriel"
+            className={dim}
+            style={{
+              top: spotTop,
+              left: spotLeft + spotWidth,
+              width: Math.max(0, vw - spotLeft - spotWidth),
+              height: spotHeight,
+            }}
+            onClick={close}
+          />
+          <button
+            type="button"
+            aria-label="Fermer le tutoriel"
+            className={dim}
+            style={{ top: spotTop + spotHeight, left: 0, right: 0, bottom: 0 }}
+            onClick={close}
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute rounded-xl transition-all duration-200"
+            style={{
+              top: spotTop,
+              left: spotLeft,
+              width: spotWidth,
+              height: spotHeight,
+              // Contour lumineux discret ; aucun voile n'est posé sur la cible.
+              boxShadow: "0 0 0 3px hsl(160 84% 45% / 0.9), 0 0 18px hsl(160 84% 45% / 0.5)",
+            }}
+          />
+        </>
+      ) : (
         <button
           type="button"
-          aria-label="Élément mis en évidence. Cliquez pour continuer."
-          onClick={() => void nextStep()}
-          className="absolute cursor-pointer rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-transparent transition-all duration-200"
-          style={{
-            top: Math.max(4, rect.top - spotlightPad),
-            left: Math.max(4, rect.left - spotlightPad),
-            width: Math.min(rect.width + spotlightPad * 2, vw - 8),
-            height: rect.height + spotlightPad * 2,
-            boxShadow: "0 0 0 9999px rgba(0,0,0,0.55)",
-            background: "transparent",
-          }}
+          aria-label="Fermer le tutoriel"
+          className="pointer-events-auto absolute inset-0 cursor-default bg-black/55"
+          onClick={close}
         />
       )}
 
       {/* Bulle d'explication ancrée + flèche vers l'élément concerné. */}
       <div
+        ref={bubbleRef}
         role="dialog"
         aria-modal="true"
         aria-label={`Étape ${stepIndex + 1} sur ${total}`}
-        className="fixed z-[102] max-h-[min(52dvh,420px)] overflow-y-auto rounded-2xl border border-primary/25 bg-card p-4 text-foreground shadow-2xl"
-        style={{ top: bubbleTop, left: bubbleLeft, width: bubbleWidth }}
+        className="pointer-events-auto fixed z-[102] overflow-y-auto rounded-2xl border border-primary/25 bg-card p-4 text-foreground shadow-2xl"
+        style={{
+          top: layout.top,
+          left: layout.left,
+          width: bubbleWidth,
+          maxHeight: layout.maxHeight,
+        }}
       >
-        {rect && (
+        {rect && layout.arrowSide && (
           <span
             aria-hidden
             className="absolute size-3 rotate-45 border-primary/25 bg-card"
             style={{
-              left: arrowX - 6,
-              ...(arrowSide === "top"
+              left: layout.arrowX - 6,
+              ...(layout.arrowSide === "top"
                 ? { top: -5, borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 0, borderBottomWidth: 0 }
                 : { bottom: -5, borderBottomWidth: 1, borderRightWidth: 1, borderTopWidth: 0, borderLeftWidth: 0 }),
             }}
@@ -324,7 +461,7 @@ function GuideOverlay() {
       </div>
 
       {/* Barre de progression « Tutoriel guidé » : précédent / suivant / flèche. */}
-      <div className="fixed inset-x-3 bottom-20 z-[101] flex justify-center lg:bottom-6">
+      <div className="pointer-events-auto fixed inset-x-3 bottom-20 z-[101] flex justify-center lg:bottom-6">
         <div className="flex w-full max-w-xl items-center gap-2 rounded-2xl border border-primary/25 bg-card/95 p-2.5 shadow-2xl backdrop-blur sm:gap-3 sm:p-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <GraduationCap className="size-4" />
