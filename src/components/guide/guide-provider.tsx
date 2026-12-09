@@ -475,6 +475,7 @@ function GuideOverlay() {
   const spotWidth = activeRect ? activeRect.width + spotlightPad * 2 : 0;
   const spotHeight = activeRect ? activeRect.height + spotlightPad * 2 : 0;
   const spotRadius = activeRect ? clampNumber(targetRadius + spotlightPad, 0, Math.min(spotWidth, spotHeight) / 2) : 0;
+  const barAtTop = activeRect ? activeRect.top + activeRect.height > vh - 112 : false;
   const dim = "pointer-events-auto absolute cursor-default bg-transparent";
   const maskId = "fp-guide-spotlight-mask";
 
@@ -589,7 +590,12 @@ function GuideOverlay() {
       </div>
 
       {/* Barre de progression « Tutoriel guidé » : précédent / suivant / flèche. */}
-      <div className="pointer-events-auto fixed inset-x-3 bottom-20 z-[101] flex justify-center lg:bottom-6">
+      <div
+        className={cn(
+          "pointer-events-auto fixed inset-x-3 z-[103] flex justify-center",
+          barAtTop ? "top-16 bottom-auto lg:top-6 lg:bottom-auto" : "bottom-20 lg:bottom-6",
+        )}
+      >
         <div className="flex w-full max-w-xl items-center gap-2 rounded-2xl border border-primary/25 bg-card/95 p-2.5 shadow-2xl backdrop-blur sm:gap-3 sm:p-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <GraduationCap className="size-4" />
