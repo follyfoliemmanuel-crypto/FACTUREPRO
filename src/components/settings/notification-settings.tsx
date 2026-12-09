@@ -144,22 +144,28 @@ export function NotificationSettings({
       setMessage({ ok: false, text: "Ce navigateur ne prend pas en charge les notifications Push." });
       return;
     }
-    if (!configured || !publicKey) {
-      setMessage({ ok: false, text: "Les notifications Push ne sont pas configurées sur le serveur (clés VAPID manquantes)." });
-      return;
-    }
     setBusy("enable");
     setMessage(null);
     try {
-      const result = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+      // Demande réellement au navigateur l'autorisation du site pour les notifications
+      // (si la permission est encore en attente) avant toute vérification serveur.
+      const currentPermission = Notification.permission;
+      const result = currentPermission === "granted" ? "granted" : await Notification.requestPermission();
       setPermission(result);
       if (result !== "granted") {
         setMessage({
           ok: false,
           text:
             result === "denied"
-              ? "Notifications refusées. Autorisez-les dans les réglages du navigateur, puis réessayez."
+              ? "Notifications refusées pour ce site. Autorisez-les dans les réglages du navigateur (Réglages → Notifications → ce site, ou paramètres du site dans Chrome/Safari), puis réessayez. Le centre de notifications interne reste disponible."
               : "Autorisation non accordée. Le centre de notifications interne reste disponible.",
+        });
+        return;
+      }
+      if (!configured || !publicKey) {
+        setMessage({
+          ok: true,
+          text: "Notifications autorisées pour ce site. Les notifications Push ne sont pas encore configurées sur le serveur (clés VAPID) ; le centre de notifications interne reste actif.",
         });
         return;
       }
@@ -286,7 +292,7 @@ export function NotificationSettings({
           </div>
           {thisDeviceOn ? (
             <Button type="button" variant="outline" size="sm" loading={busy === "disable"} onClick={() => void disableDevice(thisEndpoint)}>
-              <BellOff /> Désactiver cet appareil
+              <BellOff /> Désactiver les notifications
             </Button>
           ) : (
             <Button type="button" size="sm" loading={busy === "enable"} onClick={() => void enableDevice()} disabled={supported === false}>
