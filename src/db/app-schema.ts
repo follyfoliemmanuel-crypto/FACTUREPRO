@@ -131,6 +131,8 @@ export const activationCodes = fp.table(
     id: uuid("id").primaryKey().defaultRandom(),
     /** SHA-256 du code : le code en clair n'est jamais stocké. */
     codeHash: text("code_hash").notNull(),
+    /** Chiffré AES-256-GCM tant que le code est actif (effacé à l'utilisation ou révocation). */
+    codeEncrypted: text("code_encrypted"),
     /** 4 derniers caractères, pour l'affichage admin. */
     hint: text("hint").notNull(),
     status: text("status", { enum: ["active", "used", "revoked"] }).notNull().default("active"),

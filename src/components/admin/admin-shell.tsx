@@ -26,7 +26,7 @@ const NAV = [
   { href: "/admin/ia", label: "Réglages IA", short: "IA", icon: Cpu },
   { href: "/admin/paiements", label: "Paiements", short: "Paiements", icon: Receipt },
   { href: "/admin/utilisateurs", label: "Utilisateurs", short: "Comptes", icon: Users },
-  { href: "/admin/codes", label: "Codes d'activation", short: "Codes", icon: KeyRound },
+  { href: "/admin/codes", label: "Gestion des activations", short: "Activations", icon: KeyRound },
   { href: "/admin/journal", label: "Journal", short: "Journal", icon: ScrollText },
   { href: "/admin/parametres", label: "Paramètres", short: "Paramètres", icon: Settings },
 ];

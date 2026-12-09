@@ -8,6 +8,7 @@ import type { DocumentPdfProps } from "./document-pdf";
 
 let configured = false;
 let queue: Promise<unknown> = Promise.resolve();
+const logoDataCache = new Map<string, string | null>();
 
 async function blobToDataUri(blob: Blob): Promise<string> {
   return new Promise<string>((resolve, reject) => {
@@ -24,6 +25,7 @@ async function blobToDataUri(blob: Blob): Promise<string> {
 /** @react-pdf rend PNG/JPEG/SVG, pas WebP : convertir WebP -> PNG et embarquer en data URI. */
 async function normalizeLogoForPdf(url: string): Promise<string | null> {
   if (url.startsWith("data:")) return url;
+  if (logoDataCache.has(url)) return logoDataCache.get(url) ?? null;
   try {
     const response = await fetch(url, { credentials: "include" });
     if (!response.ok) return null;
@@ -31,27 +33,34 @@ async function normalizeLogoForPdf(url: string): Promise<string | null> {
     const type = (response.headers.get("Content-Type") || blob.type || "").toLowerCase();
     const path = url.split("?")[0].toLowerCase();
     const isWebp = type.includes("webp") || blob.type.toLowerCase().includes("webp") || path.endsWith(".webp");
-    if (!isWebp) return await blobToDataUri(blob);
-
-    const objectUrl = URL.createObjectURL(blob);
-    try {
-      const img = new Image();
-      img.decoding = "async";
-      img.src = objectUrl;
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error("Logo WebP illisible."));
-      });
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, img.naturalWidth || 1);
-      canvas.height = Math.max(1, img.naturalHeight || 1);
-      const ctx = canvas.getContext("2d", { willReadFrequently: false });
-      if (!ctx) return null;
-      ctx.drawImage(img, 0, 0);
-      return canvas.toDataURL("image/png");
-    } finally {
-      URL.revokeObjectURL(objectUrl);
+    let result: string | null = null;
+    if (!isWebp) {
+      result = await blobToDataUri(blob);
+    } else {
+      const objectUrl = URL.createObjectURL(blob);
+      try {
+        const img = new Image();
+        img.decoding = "async";
+        img.src = objectUrl;
+        await new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error("Logo WebP illisible."));
+        });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, img.naturalWidth || 1);
+        canvas.height = Math.max(1, img.naturalHeight || 1);
+        const ctx = canvas.getContext("2d", { willReadFrequently: false });
+        if (ctx) {
+          ctx.drawImage(img, 0, 0);
+          result = canvas.toDataURL("image/png");
+        }
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
     }
+    if (logoDataCache.size >= 5) logoDataCache.clear();
+    logoDataCache.set(url, result);
+    return result;
   } catch (err) {
     console.warn("[pdf] logo ignoré :", err);
     return null;

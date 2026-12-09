@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Check, Copy, KeyRound } from "lucide-react";
+import { Check, Copy, KeyRound, Mail, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,9 @@ import {
   grantMonthAction,
   rejectPaymentAction,
   revokeCodeAction,
+  sendCodeByEmailAction,
   sendCodeInAppAction,
+  sendCodeWhatsAppAction,
   setUserStatusAction,
 } from "@/app/admin/(secure)/actions";
 import { SUBSCRIPTION_PRICE_LABEL } from "@/lib/subscription";
@@ -154,6 +156,46 @@ export function SendCodeInAppButton({ id }: { id: string }) {
       run={() => sendCodeInAppAction(id)}
       successMessage="Notification envoyée"
     />
+  );
+}
+
+export function SendCodeEmailButton({ id, email }: { id: string; email: string }) {
+  return (
+    <ConfirmAction
+      trigger={<span className="inline-flex items-center gap-1"><Mail className="size-3.5" /> E-mail</span>}
+      title={`Envoyer le code par e-mail à ${email} ?`}
+      description="Un e-mail contenant le code d'activation sera envoyé via Resend (si configuré) et le client sera notifié dans l'app."
+      confirmLabel="Envoyer par e-mail"
+      run={() => sendCodeByEmailAction(id)}
+      successMessage="Code envoyé par e-mail"
+    />
+  );
+}
+
+export function SendCodeWhatsAppButton({ id }: { id: string }) {
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  async function handleClick() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const res = await sendCodeWhatsAppAction(id);
+    setBusy(false);
+    if (!res.ok || !res.whatsappUrl) {
+      setError(res.error ?? "Impossible de préparer le lien WhatsApp.");
+      return;
+    }
+    window.open(res.whatsappUrl, "_blank", "noopener,noreferrer");
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void handleClick()}>
+        <MessageCircle className="size-3.5" /> {busy ? "Préparation…" : "WhatsApp"}
+      </Button>
+      {error && <p className="text-[11px] text-destructive">{error}</p>}
+    </div>
   );
 }
 

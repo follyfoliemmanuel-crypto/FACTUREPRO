@@ -1,12 +1,12 @@
 import "server-only";
-import { createHash, randomInt, randomUUID } from "node:crypto";
-import { and, count, desc, eq, gt, sql } from "drizzle-orm";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
+import { and, count, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import { activationCodes, auditLog, payments, profiles } from "@/db/schema";
 import { normalizeTogoPhone } from "@/lib/phone";
 import { SUBSCRIPTION_DURATION_DAYS, SUBSCRIPTION_PRICE_FCFA } from "@/lib/subscription";
 import { audit } from "./audit";
-import { createAdminNotification } from "./notifications";
+import { createAdminNotification, createUserNotification } from "./notifications";
 
 export type Payment = typeof payments.$inferSelect;
 
@@ -44,6 +44,76 @@ export function normalizeCode(raw: unknown): string | null {
 
 export const hashCode = (code: string) => createHash("sha256").update(code).digest("hex");
 
+function codeCipherKey(): Buffer | null {
+  const secret = process.env.BETTER_AUTH_SECRET?.trim();
+  if (!secret || secret.length < 16) return null;
+  return createHash("sha256").update(`${secret}:fp-activation-code-v1`).digest();
+}
+
+export function encryptActivationCode(code: string): string | null {
+  const key = codeCipherKey();
+  if (!key) return null;
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(code, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
+}
+
+export function decryptActivationCode(payload: string | null | undefined): string | null {
+  if (!payload) return null;
+  const key = codeCipherKey();
+  if (!key) return null;
+  const parts = payload.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const iv = Buffer.from(parts[0], "base64url");
+    const tag = Buffer.from(parts[1], "base64url");
+    const encrypted = Buffer.from(parts[2], "base64url");
+    const decipher = createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+export interface AvailableClientCode {
+  id: string;
+  code: string;
+  hint: string;
+  expiresAt: Date | null;
+  createdAt: Date;
+}
+
+export async function getMyAvailableActivationCodes(userId: string): Promise<AvailableClientCode[]> {
+  const rows = await db
+    .select({
+      id: activationCodes.id,
+      codeEncrypted: activationCodes.codeEncrypted,
+      hint: activationCodes.hint,
+      expiresAt: activationCodes.expiresAt,
+      createdAt: activationCodes.createdAt,
+    })
+    .from(activationCodes)
+    .where(
+      and(
+        eq(activationCodes.assignedToUserId, userId),
+        eq(activationCodes.status, "active"),
+        or(isNull(activationCodes.expiresAt), gt(activationCodes.expiresAt, sql`now()`)),
+      ),
+    )
+    .orderBy(desc(activationCodes.createdAt))
+    .limit(10);
+
+  const out: AvailableClientCode[] = [];
+  for (const r of rows) {
+    const code = decryptActivationCode(r.codeEncrypted);
+    if (code) out.push({ id: r.id, code, hint: r.hint, expiresAt: r.expiresAt, createdAt: r.createdAt });
+  }
+  return out;
+}
+
 export const CODE_ATTEMPTS_PER_HOUR = 5;
 
 export type RedeemResult = { ok: true; endsAt: Date } | { ok: false; error: string };
@@ -73,7 +143,7 @@ export async function redeemCode(userId: string, raw: unknown): Promise<RedeemRe
         if (c.assignedToUserId && c.assignedToUserId !== userId) return { kind: "invalid" as const };
         await tx
           .update(activationCodes)
-          .set({ status: "used", usedBy: userId, usedAt: sql`now()` })
+          .set({ status: "used", usedBy: userId, usedAt: sql`now()`, codeEncrypted: null })
           .where(eq(activationCodes.id, c.id));
         const endsAt = await extendSubscription(tx, userId);
         await audit(userId, "code.redeemed", c.id, { hint: c.hint }, tx);
@@ -138,6 +208,18 @@ export async function declarePayment(
     .returning({ id: payments.id });
   if (!inserted.length) return { ok: false, error: "Cette référence de transaction a déjà été déclarée." };
   await audit(userId, "payment.declared", inserted[0].id, { method, reference });
+  try {
+    await createUserNotification({
+      userId,
+      type: "payment_declared",
+      title: "Demande d'activation reçue",
+      body: `Votre paiement ${method === "flooz" ? "Flooz" : "TMoney"} (${reference}) est en cours de vérification par l'administration.`,
+      href: "/abonnement",
+      metadata: { paymentId: inserted[0].id },
+    });
+  } catch {
+    /* ne pas bloquer la déclaration */
+  }
   return { ok: true };
 }
 export async function myPayments(userId: string, limit = 10): Promise<Payment[]> {

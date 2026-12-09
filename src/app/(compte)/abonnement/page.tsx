@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
-import { Check } from "lucide-react";
+import Link from "next/link";
+import { Check, KeyRound } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DeclarePaymentForm, RedeemCodeForm } from "@/components/subscription/subscription-forms";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { requireUser } from "@/lib/auth/session";
-import { myPayments } from "@/lib/data/subscription";
+import { getMyAvailableActivationCodes, myPayments } from "@/lib/data/subscription";
+import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/dates";
 import { formatFCFA } from "@/lib/format";
 import { SUBSCRIPTION_DURATION_DAYS, SUBSCRIPTION_PRICE_LABEL } from "@/lib/subscription";
@@ -14,7 +17,7 @@ export const metadata: Metadata = { title: "Abonnement" };
 
 export default async function SubscriptionPage() {
   const { user, profile, access } = await requireUser("/abonnement");
-  const payments = await myPayments(user.id);
+  const [payments, availableCodes] = await Promise.all([myPayments(user.id), getMyAvailableActivationCodes(user.id)]);
   const receivers = { flooz: process.env.PAYMENT_FLOOZ_NUMBER ?? "", tmoney: process.env.PAYMENT_TMONEY_NUMBER ?? "" };
   const end = profile.subscriptionEndsAt;
   const state = profile.role === "admin" ? "admin" : access ? "active" : end ? "expired" : "none";
@@ -48,6 +51,23 @@ export default async function SubscriptionPage() {
           </ul>
         </CardContent>
       </Card>
+
+      {availableCodes.length > 0 && (
+        <Card className="border-primary/30 bg-primary/[0.03]">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <KeyRound className="size-4 text-primary" /> Vous avez {availableCodes.length} code{availableCodes.length > 1 ? "s" : ""} d&apos;activation disponible{availableCodes.length > 1 ? "s" : ""}
+            </CardTitle>
+            <CardDescription>Copiez-le ou activez-le directement depuis votre page Activation.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3">
+            <span className="font-mono text-sm font-bold">{availableCodes[0].code}</span>
+            <Link href="/activation" className={cn(buttonVariants({ size: "sm" }))}>
+              Ouvrir l&apos;activation
+            </Link>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>

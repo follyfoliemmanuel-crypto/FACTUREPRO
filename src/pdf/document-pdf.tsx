@@ -40,7 +40,7 @@ function makeStyles(t: DocumentTheme, c?: DocumentCustomization) {
       lineHeight: 1.4,
       paddingTop: pad,
       paddingHorizontal: pad,
-      paddingBottom: pad + 28,
+      paddingBottom: pad + 38,
     },
     // --- En-têtes
     band: {
@@ -60,12 +60,13 @@ function makeStyles(t: DocumentTheme, c?: DocumentCustomization) {
       : {},
     row: { flexDirection: "row" },
     headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 },
-    companyBlock: { flexDirection: "row", alignItems: "center", maxWidth: "62%" },
+    companyBlock: { flexDirection: "row", alignItems: "center", flex: 1, maxWidth: "62%", minWidth: 0, paddingRight: 10 },
+    companyTextWrap: { flex: 1, minWidth: 0 },
     logo: { maxWidth: 90, maxHeight: 64, objectFit: "contain" },
     companyName: { fontFamily: t.fonts.headingBold, fontSize: 14, lineHeight: 1.2 },
     slogan: { fontSize: 8.5, marginTop: 2, flexShrink: 1, minWidth: 0, maxWidth: "100%" },
     contact: { fontSize: 8.5, marginTop: 1, flexShrink: 1, minWidth: 0, maxWidth: "100%" },
-    titleBlock: { alignItems: "flex-end" },
+    titleBlock: { alignItems: "flex-end", maxWidth: "38%", flexShrink: 1 },
     title: {
       fontFamily: t.fonts.heading,
       fontSize: c?.titleSize ?? t.title.size,
@@ -121,8 +122,8 @@ function makeStyles(t: DocumentTheme, c?: DocumentCustomization) {
     cTotal: { width: 90, textAlign: "right" },
     // --- Totaux
     totalsWrap: { flexDirection: "row", justifyContent: "space-between", marginTop: 14 },
-    words: { flex: 1, paddingRight: 18, fontSize: 8.5, color: p.textMuted },
-    totals: { width: 230 },
+    words: { flex: 1, minWidth: 0, paddingRight: 18, fontSize: 8.5, color: p.textMuted },
+    totals: { width: 245, flexShrink: 0 },
     totalLine: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 3, paddingHorizontal: 8 },
     grand: {
       flexDirection: "row",
@@ -137,8 +138,8 @@ function makeStyles(t: DocumentTheme, c?: DocumentCustomization) {
       borderBottomWidth: t.total.variant === "lines" ? 0.75 : 0,
       borderColor: t.total.rule,
     },
-    grandLabel: { fontFamily: t.fonts.bodyBold, fontSize: 10, color: t.total.label, letterSpacing: 0.6 },
-    grandValue: { fontFamily: t.fonts.headingBold, fontSize: t.total.variant === "block" ? 15 : 13, color: t.total.text },
+    grandLabel: { fontFamily: t.fonts.bodyBold, fontSize: 10, color: t.total.label, letterSpacing: 0.6, flexShrink: 1, paddingRight: 8 },
+    grandValue: { fontFamily: t.fonts.headingBold, fontSize: t.total.variant === "block" ? 15 : 13, color: t.total.text, flexShrink: 0 },
     // --- Bas de document
     section: { marginTop: t.sectionGap },
     footer: {
@@ -258,7 +259,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
                     <Image src={company.logoUrl} style={{ maxWidth: logoSize * 0.78, maxHeight: logoSize * 0.54, objectFit: "contain" }} />
                   </View>
                 )}
-                <View>
+                <View style={s.companyTextWrap}>
                   <Text style={[s.companyName, { color: p.onPrimary }]}>{showCompany ? companyName : ""}</Text>
                   {showCompany && company.slogan ? <Text style={[s.slogan, { color: p.onPrimary }]}>{company.slogan}</Text> : null}
                   {showCompany && contactParts.length > 0 && <Text style={[s.contact, { color: p.onPrimary }]}>{contactParts.join("  ·  ")}</Text>}
@@ -282,7 +283,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
                     <PdfLogo s={s} logoUrl={showLogo ? company.logoUrl : null} logoSize={logoSize} />
                   </View>
                 )}
-                <View>
+                <View style={s.companyTextWrap}>
                   <Text style={[s.companyName, { color: p.text }]}>{showCompany ? companyName : ""}</Text>
                   {showCompany ? contactParts.map((c) => (
                     <Text key={c} style={[s.contact, { color: p.textMuted }]}>
@@ -314,7 +315,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
                     <PdfLogo s={s} logoUrl={showLogo ? company.logoUrl : null} logoSize={logoSize} />
                   </View>
                 )}
-                <View>
+                <View style={s.companyTextWrap}>
                   <Text style={[s.companyName, { color: p.text }]}>{showCompany ? companyName : ""}</Text>
                   {showCompany && company.slogan ? <Text style={[s.slogan, { color: p.textMuted }]}>{company.slogan}</Text> : null}
                   {showCompany ? contactParts.map((c) => (
@@ -342,7 +343,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
                     <PdfLogo s={s} logoUrl={showLogo ? company.logoUrl : null} logoSize={logoSize} />
                   </View>
                 )}
-                <View>
+                <View style={s.companyTextWrap}>
                   <Text style={[s.companyName, { color: p.text }]}>{showCompany ? companyName : ""}</Text>
                   {showCompany && company.slogan ? <Text style={[s.slogan, { color: p.textMuted }]}>{company.slogan}</Text> : null}
                   {showCompany ? contactParts.map((c) => (
@@ -422,6 +423,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
             {draft.items.map((it, i) => (
               <View
                 key={it.id}
+                wrap={false}
                 style={[s.tr, effectiveTheme.table.rowAltBg && i % 2 === 1 ? { backgroundColor: effectiveTheme.table.rowAltBg } : {}]}
               >
                 {showReference && <Text style={[s.td, { width: w(56) }]}>{it.reference ?? ""}</Text>}
@@ -444,6 +446,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
         )}
         {/* TOTAUX */}
         <View
+          wrap={false}
           style={[
             s.totalsWrap,
             {
@@ -567,7 +570,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
         {/* PIED DE PAGE (répété sur chaque page) */}
         {(customization?.blocks.footer ?? true) && (
           <View style={s.footer} fixed>
-            <Text>
+            <Text style={{ flex: 1, paddingRight: 12 }}>
               {customization?.footerText?.trim() || companyName}
               {!customization?.footerText?.trim() && company.phone ? ` · ${displayPhone(company.phone)}` : ""}
             </Text>

@@ -40,10 +40,13 @@
   html {
     -webkit-tap-highlight-color: transparent;
     text-size-adjust: 100%;
+    overflow-x: clip;
   }
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "tnum" 1;
+    overflow-x: clip;
+    touch-action: manipulation;
   }
   /* Champs numériques : chiffres tabulaires, pas de flèches */
   input[type="number"]::-webkit-outer-spin-button,

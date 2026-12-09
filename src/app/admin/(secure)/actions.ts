@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { adminOrNull } from "@/lib/auth/session";
-import { assignCodeToUser, createCodes, endSubscription, grantMonth, reviewPayment, revokeCode, sendCodeInAppNotification, setUserStatus } from "@/lib/data/admin";
+import { assignCodeToUser, createCodes, endSubscription, grantMonth, prepareCodeWhatsAppSend, reviewPayment, revokeCode, sendCodeByEmail, sendCodeInAppNotification, setUserStatus } from "@/lib/data/admin";
 import { listAdminNotifications, markAdminNotificationRead, markAllAdminNotificationsRead } from "@/lib/data/notifications";
 
 /**
@@ -58,6 +58,18 @@ export async function assignCodeToUserAction(codeId: string, userId: string): Pr
 
 export async function sendCodeInAppAction(codeId: string): Promise<ActionResult> {
   return run((admin) => sendCodeInAppNotification(admin, str(codeId)), "/admin/codes");
+}
+
+export async function sendCodeByEmailAction(codeId: string): Promise<ActionResult> {
+  return run((admin) => sendCodeByEmail(admin, str(codeId)), "/admin/codes");
+}
+
+export async function sendCodeWhatsAppAction(codeId: string): Promise<{ ok: boolean; error?: string; whatsappUrl?: string; message?: string }> {
+  const me = await adminOrNull();
+  if (!me) return DENIED;
+  const r = await prepareCodeWhatsAppSend(me.user.id, str(codeId));
+  if (r.ok) revalidatePath("/admin/codes");
+  return r;
 }
 
 export async function createCodesAction(count: number, note: string, assignedToUserId?: string, expiresInDays?: number): Promise<{ ok: boolean; error?: string; codes?: string[] }> {

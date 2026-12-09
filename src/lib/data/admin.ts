@@ -1,11 +1,13 @@
 import "server-only";
-import { and, count, desc, eq, gt, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { activationCodes, activationCodeSends, auditLog, documents, payments, profiles, session, user } from "@/db/schema";
 import { audit } from "./audit";
 import { isUuid } from "./clients";
-import { extendSubscription, generateCode, hashCode } from "./subscription";
+import { decryptActivationCode, encryptActivationCode, extendSubscription, generateCode, hashCode } from "./subscription";
 import { createUserNotification, createAdminNotification } from "./notifications";
+import { sendActivationCodeEmail } from "@/lib/auth/email";
+import { normalizeTogoPhone } from "@/lib/phone";
 
 /**
  * Opérations d'administration. `adminId` vient TOUJOURS de requireAdmin()
@@ -215,6 +217,7 @@ export async function createCodes(
     await tx.insert(activationCodes).values(
       codes.map((c) => ({
         codeHash: hashCode(c),
+        codeEncrypted: encryptActivationCode(c),
         hint: c.slice(-4),
         createdBy: adminId,
         note: note.slice(0, 120),
@@ -224,6 +227,19 @@ export async function createCodes(
     );
     await audit(adminId, "codes.created", null, { count: n, note: note.slice(0, 120), assignedToUserId, expiresInDays }, tx);
   });
+  if (assignedToUserId) {
+    try {
+      await createUserNotification({
+        userId: assignedToUserId,
+        type: "activation_code",
+        title: "Votre code d'activation est disponible !",
+        body: "Un code d'activation a été attribué à votre compte. Ouvrez la page Activation pour le copier et activer votre abonnement.",
+        href: "/activation",
+      });
+    } catch {
+      /* ne pas bloquer la création */
+    }
+  }
   await createAdminNotification({
     type: "codes_created",
     title: "Nouveaux codes d'activation générés",
@@ -235,7 +251,7 @@ export async function createCodes(
 }
 
 export async function listCodes(limit = 200) {
-  return db
+  const rows = await db
     .select({
       id: activationCodes.id,
       hint: activationCodes.hint,
@@ -247,19 +263,41 @@ export async function listCodes(limit = 200) {
       assignedToUserId: activationCodes.assignedToUserId,
       lastSentAt: activationCodes.lastSentAt,
       lastSentChannel: activationCodes.lastSentChannel,
+      hasEncrypted: sql<boolean>`${activationCodes.codeEncrypted} is not null`,
       usedByEmail: user.email,
     })
     .from(activationCodes)
     .leftJoin(user, eq(user.id, activationCodes.usedBy))
     .orderBy(desc(activationCodes.createdAt))
     .limit(limit);
+
+  const assignedIds = Array.from(new Set(rows.map((r) => r.assignedToUserId).filter((v): v is string => Boolean(v))));
+  const assignedMap = new Map<string, { email: string; name: string; phone: string }>();
+  if (assignedIds.length > 0) {
+    const users = await db
+      .select({ id: user.id, email: user.email, name: user.name, phone: profiles.phone })
+      .from(user)
+      .leftJoin(profiles, eq(profiles.userId, user.id))
+      .where(inArray(user.id, assignedIds));
+    for (const u of users) assignedMap.set(u.id, { email: u.email, name: u.name, phone: u.phone ?? "" });
+  }
+
+  return rows.map((r) => {
+    const assigned = r.assignedToUserId ? assignedMap.get(r.assignedToUserId) : undefined;
+    return {
+      ...r,
+      assignedToEmail: assigned?.email ?? null,
+      assignedToName: assigned?.name ?? null,
+      assignedToPhone: assigned?.phone ?? null,
+    };
+  });
 }
 
 export async function revokeCode(adminId: string, codeId: string): Promise<Result> {
   if (!isUuid(codeId)) return { ok: false, error: "Code introuvable." };
   const rows = await db
     .update(activationCodes)
-    .set({ status: "revoked" })
+    .set({ status: "revoked", codeEncrypted: null })
     .where(and(eq(activationCodes.id, codeId), eq(activationCodes.status, "active")))
     .returning({ id: activationCodes.id });
   if (!rows.length) return { ok: false, error: "Code introuvable ou déjà utilisé." };
@@ -326,6 +364,131 @@ export async function sendCodeInAppNotification(adminId: string, codeId: string)
     metadata: { codeId, userId: code.assignedToUserId },
   });
   return { ok: true, message: "Notification envoyée au client dans son espace." };
+}
+
+export async function sendCodeByEmail(adminId: string, codeId: string): Promise<Result> {
+  if (!isUuid(codeId)) return { ok: false, error: "Code introuvable." };
+  const [code] = await db
+    .select({
+      id: activationCodes.id,
+      assignedToUserId: activationCodes.assignedToUserId,
+      status: activationCodes.status,
+      expiresAt: activationCodes.expiresAt,
+      codeEncrypted: activationCodes.codeEncrypted,
+    })
+    .from(activationCodes)
+    .where(eq(activationCodes.id, codeId));
+  if (!code) return { ok: false, error: "Code introuvable." };
+  if (code.status !== "active") return { ok: false, error: "Ce code n'est plus actif." };
+  if (code.expiresAt && code.expiresAt.getTime() < Date.now()) return { ok: false, error: "Ce code a expiré." };
+  if (!code.assignedToUserId) return { ok: false, error: "Associez d'abord un client à ce code." };
+
+  const plainCode = decryptActivationCode(code.codeEncrypted);
+  if (!plainCode) {
+    return { ok: false, error: "Ce code a été créé avant l'envoi automatique et ne peut plus être relu. Générez un nouveau code." };
+  }
+
+  const [target] = await db.select({ email: user.email }).from(user).where(eq(user.id, code.assignedToUserId));
+  if (!target?.email) return { ok: false, error: "Adresse e-mail du client introuvable." };
+
+  const mail = await sendActivationCodeEmail(target.email, plainCode, code.expiresAt);
+  await db.insert(activationCodeSends).values({
+    codeId,
+    adminId,
+    channel: "email",
+    status: mail.ok ? "sent" : "failed",
+    errorMessage: mail.ok ? "" : mail.error,
+    recipient: target.email,
+  });
+
+  if (!mail.ok) {
+    await audit(adminId, "code.email_failed", codeId, { userId: code.assignedToUserId });
+    return { ok: false, error: mail.error };
+  }
+
+  await db
+    .update(activationCodes)
+    .set({ lastSentAt: sql`now()`, lastSentChannel: "email" })
+    .where(eq(activationCodes.id, codeId));
+  await createUserNotification({
+    userId: code.assignedToUserId,
+    type: "activation_code",
+    title: "Votre code d'activation a été envoyé par e-mail",
+    body: "Consultez votre boîte mail ou votre espace Activation pour copier le code.",
+    href: "/activation",
+    metadata: { codeId },
+  });
+  await audit(adminId, "code.sent_email", codeId, { userId: code.assignedToUserId });
+  return { ok: true, message: `Code envoyé par e-mail à ${target.email}.` };
+}
+
+export async function prepareCodeWhatsAppSend(
+  adminId: string,
+  codeId: string,
+): Promise<{ ok: true; whatsappUrl: string; message: string } | { ok: false; error: string }> {
+  if (!isUuid(codeId)) return { ok: false, error: "Code introuvable." };
+  const [code] = await db
+    .select({
+      id: activationCodes.id,
+      assignedToUserId: activationCodes.assignedToUserId,
+      status: activationCodes.status,
+      expiresAt: activationCodes.expiresAt,
+      codeEncrypted: activationCodes.codeEncrypted,
+    })
+    .from(activationCodes)
+    .where(eq(activationCodes.id, codeId));
+  if (!code) return { ok: false, error: "Code introuvable." };
+  if (code.status !== "active") return { ok: false, error: "Ce code n'est plus actif." };
+  if (code.expiresAt && code.expiresAt.getTime() < Date.now()) return { ok: false, error: "Ce code a expiré." };
+
+  const plainCode = decryptActivationCode(code.codeEncrypted);
+  if (!plainCode) {
+    return { ok: false, error: "Ce code a été créé avant l'envoi automatique et ne peut plus être relu. Générez un nouveau code." };
+  }
+
+  let phoneWa = "";
+  let recipient = "whatsapp-manual";
+  if (code.assignedToUserId) {
+    const [p] = await db.select({ phone: profiles.phone }).from(profiles).where(eq(profiles.userId, code.assignedToUserId));
+    if (p?.phone) {
+      const norm = normalizeTogoPhone(p.phone);
+      if (norm.ok) {
+        phoneWa = norm.international.replace(/^\+/, "");
+        recipient = phoneWa;
+      }
+    }
+  }
+
+  const validity = code.expiresAt ? `Valable jusqu'au ${code.expiresAt.toLocaleDateString("fr-FR")}.` : "Durée : 30 jours après activation.";
+  const text = `Bonjour,\n\nVoici votre code d'activation FACTURE PRO :\n${plainCode}\n\n${validity}\nSaisissez-le dans votre espace : Menu → Activation.\n\nFACTURE PRO`;
+  const whatsappUrl = phoneWa
+    ? `https://wa.me/${phoneWa}?text=${encodeURIComponent(text)}`
+    : `https://wa.me/?text=${encodeURIComponent(text)}`;
+
+  await db
+    .update(activationCodes)
+    .set({ lastSentAt: sql`now()`, lastSentChannel: "whatsapp" })
+    .where(eq(activationCodes.id, codeId));
+  await db.insert(activationCodeSends).values({
+    codeId,
+    adminId,
+    channel: "whatsapp",
+    status: "sent",
+    errorMessage: "",
+    recipient,
+  });
+  if (code.assignedToUserId) {
+    await createUserNotification({
+      userId: code.assignedToUserId,
+      type: "activation_code",
+      title: "Votre code d'activation est prêt",
+      body: "Votre code vous a été transmis sur WhatsApp et est aussi disponible sur la page Activation.",
+      href: "/activation",
+      metadata: { codeId },
+    });
+  }
+  await audit(adminId, "code.sent_whatsapp", codeId, { userId: code.assignedToUserId });
+  return { ok: true, whatsappUrl, message: "Lien WhatsApp prêt." };
 }
 
 // --- Journal -------------------------------------------------------------------
