@@ -162,11 +162,12 @@ export function DashboardView({ stats, recent = [] }: { stats: DashboardStats; r
               icon: FileText,
               tone: "from-amber-500 to-orange-600",
             },
-          ].map((t) => {
+          ].map((t, index) => {
             const Icon = t.icon;
             return (
               <div
                 key={t.label}
+                data-guide={index === 0 ? "dashboard-stat-card" : undefined}
                 className={cn("relative overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white shadow-card", t.tone)}
               >
                 <Icon className="absolute right-3 top-3 size-5 opacity-30" aria-hidden />

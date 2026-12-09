@@ -259,7 +259,12 @@ export function BrandStudio() {
                   </p>
                 </CardHeader>
                 <div className="mt-auto p-4 pt-2 sm:p-5 sm:pt-2">
-                  <Button className="w-full" variant={active.devis || active.facture ? "outline" : "default"} onClick={() => apply(id)}>
+                  <Button
+                    data-guide={id === STYLE_IDS[0] ? "personalization-apply" : undefined}
+                    className="w-full"
+                    variant={active.devis || active.facture ? "outline" : "default"}
+                    onClick={() => apply(id)}
+                  >
                     {active.devis || active.facture ? <CheckCircle2 /> : null}
                     Appliquer ce design
                   </Button>

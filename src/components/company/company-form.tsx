@@ -67,7 +67,7 @@ export function CompanyForm() {
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <Field label="Nom de l'entreprise ou de l'activité" htmlFor="c-name" error={errors.name} className="sm:col-span-2">
-              <Input id="c-name" value={form.name} maxLength={120} invalid={!!errors.name} onChange={set("name")} placeholder="Ex. Menuiserie Akpéné" />
+              <Input id="c-name" data-guide="company-name" value={form.name} maxLength={120} invalid={!!errors.name} onChange={set("name")} placeholder="Ex. Menuiserie Akpéné" />
             </Field>
             <Field label="Téléphone" htmlFor="c-phone" error={errors.phone}>
               <Input id="c-phone" type="tel" inputMode="tel" value={form.phone} invalid={!!errors.phone} onChange={set("phone")} placeholder="90 12 34 56" />

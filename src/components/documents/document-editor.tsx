@@ -395,7 +395,7 @@ export function DocumentEditor({
 
           {!docId && <AiDraftPanel type={type} onApply={applySuggestion} />}
 
-          <Card>
+          <Card data-guide="document-client">
             <CardHeader className="pb-3">
               <CardTitle>Client</CardTitle>
             </CardHeader>
@@ -421,6 +421,7 @@ export function DocumentEditor({
               <Field label="Nom du client" htmlFor="client-name" error={visibleErrors["client.name"]} className="sm:col-span-2">
                 <Input
                   id="client-name"
+                  data-guide="document-client-name"
                   autoComplete="off"
                   placeholder="Ex. Kossi Mensah"
                   value={client.name}
