@@ -1,6 +1,13 @@
 /* Service Worker FACTURE PRO — notifications Web Push. */
-self.addEventListener("install", (event) => {
+self.addEventListener("install", () => {
   self.skipWaiting();
+});
+
+/* Fetch handler (installabilité PWA + future mise en cache) : réseau d'abord,
+   sans jamais masquer les erreurs ni transformer les erreurs en réponses vides. */
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
+  event.respondWith(fetch(event.request));
 });
 
 self.addEventListener("activate", (event) => {

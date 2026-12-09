@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { ToastProvider } from "@/components/ui/toast";
 import { CookieConsentBanner } from "@/components/consent/cookie-consent-banner";
+import { PwaRegister } from "@/components/pwa/pwa-register";
 import "./globals.css";
 
 const sans = Plus_Jakarta_Sans({
@@ -16,13 +17,15 @@ export const metadata: Metadata = {
   description:
     "Créez des devis et factures professionnels en FCFA et envoyez-les sur WhatsApp. Pour les artisans, commerçants et prestataires du Togo.",
   applicationName: "FACTURE PRO",
-  icons: { icon: "/logo.png", apple: "/logo.png" },
+  icons: { icon: "/icons/icon-32.png", apple: "/icons/apple-touch-icon.png", shortcut: "/icons/icon-192.png" },
+  appleWebApp: { capable: true, title: "FACTURE PRO", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0b6e4f",
+  viewportFit: "cover",
+  themeColor: "#115f45",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -33,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
           <CookieConsentBanner />
         </ToastProvider>
+        <PwaRegister />
       </body>
     </html>
   );

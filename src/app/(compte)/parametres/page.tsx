@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { NameForm, PasswordForm, RevokeOtherSessionsButton } from "@/components/settings/settings-forms";
 import { SessionsPanel } from "@/components/settings/sessions-panel";
 import { NotificationSettings } from "@/components/settings/notification-settings";
+import { PwaInstallButton } from "@/components/pwa/pwa-install-button";
 import { requireUser } from "@/lib/auth/session";
 import { hasPassword } from "@/lib/auth/mfa";
 import { listUserSessions } from "@/lib/auth/sessions";
@@ -45,6 +46,7 @@ export default async function SettingsPage() {
             <p className="text-xs text-muted-foreground">L&apos;adresse e-mail ne peut pas être modifiée ici.</p>
           </div>
           <NameForm initialName={user.name} />
+          <PwaInstallButton />
         </CardContent>
       </Card>
 
