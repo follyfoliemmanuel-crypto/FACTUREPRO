@@ -378,7 +378,12 @@ function GuideOverlay() {
     const isVisible = (el: HTMLElement): boolean => {
       const r = el.getBoundingClientRect();
       const style = window.getComputedStyle(el);
-      return r.width > 0 && r.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+      if (r.width <= 0 || r.height <= 0 || el.getClientRects().length === 0) return false;
+      if (style.visibility !== "visible" && style.visibility !== "") return false;
+      if (style.display === "none") return false;
+      // Filtre aussi les ancêtres `display:none`, conteneurs masqués et éléments inertes.
+      if (el.checkVisibility?.({ checkOpacity: false, checkVisibilityCSS: true }) === false) return false;
+      return true;
     };
 
     const findVisible = (): HTMLElement | null => {
