@@ -150,7 +150,7 @@ export function AdminShell({
         aria-modal={mobileOpen ? true : undefined}
         aria-label="Navigation administration"
         className={cn(
-          "flex-col bg-ink text-white",
+          "flex-col bg-ink text-white z-[55]",
           mobileOpen
             ? "fixed inset-y-0 left-0 z-[60] flex w-[280px] max-w-[86vw] overflow-y-auto px-3 py-4 shadow-2xl"
             : "sticky top-0 hidden h-dvh lg:flex",
@@ -238,7 +238,7 @@ export function AdminShell({
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 min-w-0 items-center justify-between gap-2 bg-ink px-3 text-white lg:hidden">
+        <header className="sticky top-0 z-[55] flex h-14 min-w-0 items-center justify-between gap-2 bg-ink px-3 text-white lg:hidden">
           <div className="flex min-w-0 items-center gap-1">
             <button
               type="button"

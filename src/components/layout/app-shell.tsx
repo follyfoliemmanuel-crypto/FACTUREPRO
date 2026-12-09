@@ -147,7 +147,7 @@ export function AppShell({
         aria-modal={mobileMenuOpen ? true : undefined}
         aria-label="Navigation principale"
         className={cn(
-          "h-dvh flex-col border-r border-white/10 bg-ink text-white backdrop-blur",
+          "h-dvh flex-col border-r border-white/10 bg-ink text-white z-[55]",
           mobileMenuOpen
             ? "fixed inset-y-0 left-0 z-[60] flex w-[272px] max-w-[85vw] overflow-y-auto px-3 py-4 shadow-xl lg:hidden"
             : "sticky top-0 hidden lg:flex",
@@ -325,7 +325,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-col">
         {/* En-tête mobile : volontairement compact pour éviter tout débordement */}
-        <header className="sticky top-0 z-30 flex h-14 min-w-0 items-center justify-between gap-2 border-b border-border/70 bg-background/95 px-3 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-[55] flex h-14 min-w-0 items-center justify-between gap-2 border-b border-border/70 bg-background px-3 lg:hidden">
           <div className="flex min-w-0 items-center gap-1">
             <button
               type="button"
