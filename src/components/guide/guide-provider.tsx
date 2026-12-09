@@ -235,6 +235,24 @@ function clampNumber(value: number, min: number, max: number): number {
 }
 
 /** Rayon réellement rendu du coin supérieur gauche, converti en pixels. */
+function scrollTargetIntoView(el: HTMLElement): void {
+  el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+  // `scrollIntoView` ne suffit pas toujours pour un contenu déjà rendu dans un
+  // conteneur `overflow-y-auto` (menu mobile, tableau, panneau) : scroller les parents aussi.
+  let parent = el.parentElement;
+  while (parent && parent !== document.body) {
+    if (parent.scrollHeight > parent.clientHeight + 1 || parent.scrollWidth > parent.clientWidth + 1) {
+      const pr = parent.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      if (r.top < pr.top + 8) parent.scrollTop -= pr.top + 8 - r.top;
+      else if (r.bottom > pr.bottom - 8) parent.scrollTop += r.bottom - (pr.bottom - 8);
+      if (r.left < pr.left + 8) parent.scrollLeft -= pr.left + 8 - r.left;
+      else if (r.right > pr.right - 8) parent.scrollLeft += r.right - (pr.right - 8);
+    }
+    parent = parent.parentElement;
+  }
+}
+
 function readBorderRadius(style: CSSStyleDeclaration, el: HTMLElement): number {
   const raw = style.borderTopLeftRadius || style.borderRadius || "0";
   const rect = el.getBoundingClientRect();
@@ -433,7 +451,7 @@ function GuideOverlay() {
         resizeObserver = new ResizeObserver(() => measure());
         resizeObserver.observe(el);
       }
-      if (shouldScroll) el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+      if (shouldScroll) scrollTargetIntoView(el);
       measure();
     };
 
