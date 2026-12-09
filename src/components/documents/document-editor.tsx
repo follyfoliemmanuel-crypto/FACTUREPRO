@@ -398,7 +398,7 @@ export function DocumentEditor({
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-primary" />
               <p>
                 Ajoutez le nom, le téléphone et le logo de votre entreprise pour qu&apos;ils apparaissent sur le document.{" "}
-                <Link href="/entreprise" className="font-semibold text-primary underline-offset-4 hover:underline">
+                <Link prefetch={false} href="/entreprise" className="font-semibold text-primary underline-offset-4 hover:underline">
                   Compléter mon entreprise
                 </Link>
               </p>
@@ -551,7 +551,7 @@ export function DocumentEditor({
                 >
                   <LayoutTemplate className="size-3.5" /> Changer de modèle
                 </button>
-                <Link href="/entreprise/design" className="text-xs font-semibold text-muted-foreground hover:text-primary hover:underline">
+                <Link prefetch={false} href="/entreprise/design" className="text-xs font-semibold text-muted-foreground hover:text-primary hover:underline">
                   Style : {theme.name}
                 </Link>
               </div>
