@@ -8,6 +8,13 @@ const actions = {
   markAllRead: markAllNotificationsReadAction,
 };
 
-export function UserNotificationsBell() {
-  return <NotificationBell actions={actions} viewAllHref="/notifications" placement="up" />;
+export function UserNotificationsBell({ triggerClassName }: { triggerClassName?: string }) {
+  return (
+    <NotificationBell
+      actions={actions}
+      viewAllHref="/notifications"
+      placement="up"
+      triggerClassName={triggerClassName}
+    />
+  );
 }

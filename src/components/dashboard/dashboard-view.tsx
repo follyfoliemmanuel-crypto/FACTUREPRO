@@ -1,7 +1,20 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Circle, FilePlus2, FileText, HelpCircle, ImagePlus, LayoutTemplate, Palette, Receipt, Store } from "lucide-react";
-import { PageHeader } from "@/components/layout/app-shell";
+import {
+  ArrowRight,
+  Banknote,
+  CheckCircle2,
+  Circle,
+  Clock,
+  FilePlus2,
+  FileText,
+  HelpCircle,
+  ImagePlus,
+  LayoutTemplate,
+  Palette,
+  Receipt,
+  Store,
+} from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useWorkspace } from "@/lib/workspace/workspace-context";
 import { cn } from "@/lib/utils";
@@ -44,10 +57,22 @@ export function DashboardView({ stats, recent = [] }: { stats: DashboardStats; r
 
   return (
     <div className="container max-w-6xl space-y-6 py-6 lg:py-10">
-      <PageHeader
-        title={company.name ? `Bonjour, ${company.name}` : "Bonjour 👋"}
-        description="Que voulez-vous faire aujourd'hui ?"
-      />
+      <section className="relative overflow-hidden rounded-2xl border border-primary/20 bg-ink p-5 text-white shadow-card sm:p-6">
+        <span aria-hidden className="absolute -right-16 -top-20 size-56 rounded-full bg-primary/25 blur-3xl" />
+        <span aria-hidden className="absolute -bottom-24 left-1/3 size-56 rounded-full bg-sky-500/20 blur-3xl" />
+        <div className="relative flex items-center gap-4">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/10 text-emerald-300 ring-1 ring-white/15">
+            <FileText className="size-6" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">Tableau de bord</p>
+            <h1 className="mt-0.5 truncate font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {company.name ? `Bonjour, ${company.name}` : "Bienvenue sur FACTURE PRO !"}
+            </h1>
+            <p className="mt-1 text-sm text-white/70">Gérez vos devis, factures et paiements en toute simplicité.</p>
+          </div>
+        </div>
+      </section>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <QuickAction href="/documents/nouveau?type=devis" icon={FilePlus2} title="Nouveau devis" text="Estimez un travail" primary />
@@ -104,21 +129,50 @@ export function DashboardView({ stats, recent = [] }: { stats: DashboardStats; r
         <h2 id="stats-title" className="font-display text-lg font-bold">
           Activité
         </h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: "Chiffre d'affaires", value: formatFCFA(stats.paidAmount + stats.unpaidAmount) },
-            { label: "Montant encaissé", value: formatFCFA(stats.paidAmount) },
-            { label: "Reste à recevoir", value: formatFCFA(stats.unpaidAmount) },
+            {
+              label: "Chiffre d'affaires",
+              value: formatFCFA(stats.paidAmount + stats.unpaidAmount),
+              hint: "Factures et encaissés cumulés",
+              icon: Receipt,
+              tone: "from-emerald-500 to-teal-600",
+            },
+            {
+              label: "Montant encaissé",
+              value: formatFCFA(stats.paidAmount),
+              hint: `${stats.facturesPayees} facture${stats.facturesPayees > 1 ? "s" : ""} payée${stats.facturesPayees > 1 ? "s" : ""}`,
+              icon: Banknote,
+              tone: "from-sky-500 to-blue-600",
+            },
+            {
+              label: "Reste à recevoir",
+              value: formatFCFA(stats.unpaidAmount),
+              hint: `${Math.max(0, stats.facturesTotal - stats.facturesPayees)} impayée${stats.facturesTotal - stats.facturesPayees > 1 ? "s" : ""}`,
+              icon: Clock,
+              tone: "from-violet-500 to-indigo-600",
+            },
             {
               label: "Factures & devis",
-              value: `${stats.facturesTotal} fact. (${Math.max(0, stats.facturesTotal - stats.facturesPayees)} impayée${stats.facturesTotal - stats.facturesPayees > 1 ? "s" : ""}) · ${stats.devisTotal} devis`,
+              value: String(stats.facturesTotal + stats.devisTotal),
+              hint: `${stats.facturesTotal} facture${stats.facturesTotal > 1 ? "s" : ""} · ${stats.devisTotal} devis`,
+              icon: FileText,
+              tone: "from-amber-500 to-orange-600",
             },
-          ].map((t) => (
-            <div key={t.label} className="rounded-xl border border-border/70 bg-card p-4 shadow-card">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t.label}</p>
-              <p className="tabular mt-2 font-display text-xl font-extrabold tracking-tight sm:text-2xl">{t.value}</p>
-            </div>
-          ))}
+          ].map((t) => {
+            const Icon = t.icon;
+            return (
+              <div
+                key={t.label}
+                className={cn("relative overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white shadow-card", t.tone)}
+              >
+                <Icon className="absolute right-3 top-3 size-5 opacity-30" aria-hidden />
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/80">{t.label}</p>
+                <p className="tabular mt-1.5 truncate font-display text-2xl font-extrabold tracking-tight">{t.value}</p>
+                <p className="mt-1 truncate text-xs text-white/75">{t.hint}</p>
+              </div>
+            );
+          })}
         </div>
       </section>
 

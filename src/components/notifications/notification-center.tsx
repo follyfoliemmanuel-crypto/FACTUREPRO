@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, ChevronRight, Inbox, Loader2, X } from "lucide-react";
+import { Banknote, Bell, CheckCheck, ChevronRight, Crown, Inbox, KeyRound, Loader2, ShieldCheck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 
@@ -35,6 +35,31 @@ const TYPE_LABEL: Record<string, string> = {
   security_alert: "Sécurité",
 };
 
+/** Icône + teinte par catégorie, pour un scan rapide de la liste. */
+function CategoryIcon({ type }: { type: string }) {
+  let icon = Bell;
+  let tone = "bg-primary/10 text-primary";
+  if (type.startsWith("payment")) {
+    icon = Banknote;
+    tone = "bg-sky-500/15 text-sky-600";
+  } else if (type.startsWith("activation") || type.startsWith("code")) {
+    icon = KeyRound;
+    tone = "bg-violet-500/15 text-violet-600";
+  } else if (type.startsWith("subscription")) {
+    icon = Crown;
+    tone = "bg-amber-500/15 text-amber-600";
+  } else if (type.startsWith("security") || type.startsWith("login") || type.startsWith("mfa")) {
+    icon = ShieldCheck;
+    tone = "bg-destructive/10 text-destructive";
+  }
+  const Icon = icon;
+  return (
+    <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", tone)} aria-hidden>
+      <Icon className="size-4" />
+    </span>
+  );
+}
+
 function typeLabel(type: string): string {
   if (TYPE_LABEL[type]) return TYPE_LABEL[type];
   if (type.startsWith("payment")) return "Paiement";
@@ -65,11 +90,14 @@ export function NotificationBell({
   viewAllHref,
   placement = "down",
   label = "Notifications",
+  triggerClassName,
 }: {
   actions: BellActions;
   viewAllHref: string;
   placement?: "down" | "up";
   label?: string;
+  /** Ajuste le bouton cloche sur un fond sombre (barre latérale). */
+  triggerClassName?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
@@ -176,7 +204,10 @@ export function NotificationBell({
           setOpen((v) => !v);
           if (!open) void refresh(true);
         }}
-        className="relative inline-flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+        className={cn(
+          "relative inline-flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground",
+          triggerClassName,
+        )}
         aria-label={`${label}${unread > 0 ? `, ${unread} non lue${unread > 1 ? "s" : ""}` : ""}`}
         aria-expanded={open}
         aria-haspopup="dialog"
@@ -260,13 +291,7 @@ export function NotificationBell({
                       !item.readAt && "bg-primary/[0.04]",
                     )}
                   >
-                    <span
-                      className={cn(
-                        "mt-1.5 size-2 shrink-0 rounded-full",
-                        item.readAt ? "bg-transparent" : "bg-primary",
-                      )}
-                      aria-hidden
-                    />
+                    <CategoryIcon type={item.type} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-semibold uppercase tracking-wide text-primary">
@@ -464,7 +489,7 @@ export function NotificationList({
                   !item.readAt && "border-primary/30 bg-primary/[0.03]",
                 )}
               >
-                <span className={cn("mt-2 size-2 shrink-0 rounded-full", item.readAt ? "bg-border" : "bg-primary")} aria-hidden />
+                <CategoryIcon type={item.type} />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-primary">{typeLabel(item.type)}</span>

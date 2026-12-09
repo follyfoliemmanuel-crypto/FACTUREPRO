@@ -26,6 +26,20 @@ const onboardingSteps: GuideStep[] = [
     href: "/tableau-de-bord",
   },
   {
+    id: "notifications",
+    title: "Notifications en temps réel",
+    body: "Recevez vos alertes directement : codes d'activation, paiements, abonnement et sécurité. La cloche indique le nombre de messages non lus.",
+    target: "notifications-bell",
+    href: "/tableau-de-bord",
+  },
+  {
+    id: "menu",
+    title: "Menu accessible",
+    body: "Réduisez le menu pour gagner de l'espace. Sur mobile, ouvrez le menu pour retrouver toutes les rubriques.",
+    target: "sidebar-toggle",
+    href: "/tableau-de-bord",
+  },
+  {
     id: "company",
     title: "Configuration de l'entreprise",
     body: "Renseignez le nom de votre entreprise, votre téléphone, votre adresse et importez votre logo pour qu'ils apparaissent sur tous vos documents.",
@@ -91,7 +105,7 @@ const onboardingSteps: GuideStep[] = [
 export const GUIDES: GuideDef[] = [
   {
     id: FIRST_GUIDE_ID,
-    title: "Tutoriel complet (10 étapes)",
+    title: "Tutoriel complet",
     description: "Parcours guidé : entreprise, logo, clients, devis, facture, WhatsApp, finances et abonnement.",
     steps: onboardingSteps,
   },

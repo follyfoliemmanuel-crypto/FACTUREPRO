@@ -147,10 +147,10 @@ export function AppShell({
         aria-modal={mobileMenuOpen ? true : undefined}
         aria-label="Navigation principale"
         className={cn(
-          "h-dvh flex-col border-r border-border/70 bg-card backdrop-blur",
+          "h-dvh flex-col border-r border-white/10 bg-ink text-white backdrop-blur",
           mobileMenuOpen
             ? "fixed inset-y-0 left-0 z-[60] flex w-[272px] max-w-[85vw] overflow-y-auto px-3 py-4 shadow-xl lg:hidden"
-            : "sticky top-0 hidden lg:flex lg:bg-card/80",
+            : "sticky top-0 hidden lg:flex",
           !mobileMenuOpen && (collapsed ? "lg:px-2 lg:py-4" : "lg:px-3 lg:py-4"),
         )}
       >
@@ -166,17 +166,21 @@ export function AppShell({
                 FP
               </Link>
               <Link href="/tableau-de-bord" className="px-1 lg:hidden" aria-label="Tableau de bord">
-                <BrandMark />
+                <span className="inline-flex items-center rounded-xl bg-white px-2 py-1.5">
+                  <BrandMark className="[&_img]:h-8 [&_img]:max-w-[140px]" />
+                </span>
               </Link>
             </>
           ) : (
             <Link href="/tableau-de-bord" className="px-1" aria-label="Tableau de bord">
-              <BrandMark />
+              <span className="inline-flex items-center rounded-xl bg-white px-2 py-1.5">
+                <BrandMark className="[&_img]:h-8 [&_img]:max-w-[140px]" />
+              </span>
             </Link>
           )}
           <button
             type="button"
-            className="rounded-lg p-2 text-muted-foreground hover:bg-secondary lg:hidden"
+            className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white lg:hidden"
             onClick={() => setMobileMenuOpen(false)}
             aria-label="Fermer le menu"
           >
@@ -184,9 +188,10 @@ export function AppShell({
           </button>
           <button
             type="button"
+            data-guide="sidebar-toggle"
             onClick={toggleCollapsed}
             className={cn(
-              "hidden size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary lg:flex",
+              "hidden size-9 items-center justify-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white lg:flex",
               collapsed ? "lg:mx-auto" : "lg:ml-auto",
             )}
             aria-label={collapsed ? "Déployer le menu" : "Réduire le menu"}
@@ -220,7 +225,7 @@ export function AppShell({
               "flex h-10 shrink-0 items-center gap-3 rounded-lg text-sm font-medium transition-colors",
               "px-3",
               collapsed && "lg:justify-center lg:px-0",
-              pathname === "/" ? "bg-primary/[0.08] text-primary" : "text-foreground/70 hover:bg-secondary/70 hover:text-foreground",
+              pathname === "/" ? "bg-white/10 text-white" : "text-white/65 hover:bg-white/10 hover:text-white",
             )}
           >
             <Home className="size-[18px] shrink-0" />
@@ -240,7 +245,7 @@ export function AppShell({
                   "flex h-10 shrink-0 items-center gap-3 rounded-lg text-sm font-medium transition-colors",
                   "px-3",
                   collapsed && "lg:justify-center lg:px-0",
-                  active ? "bg-primary/[0.08] text-primary" : "text-foreground/70 hover:bg-secondary/70 hover:text-foreground",
+                  active ? "bg-white/10 text-white" : "text-white/65 hover:bg-white/10 hover:text-white",
                 )}
               >
                 <item.icon className="size-[18px] shrink-0" />
@@ -250,9 +255,12 @@ export function AppShell({
           })}
         </nav>
 
-        <div className="shrink-0 space-y-2 border-t border-border/60 pt-3">
-          <div className={cn("flex justify-end px-1", collapsed && "lg:justify-center lg:px-0")}>
-            <UserNotificationsBell />
+        <div className="shrink-0 space-y-2 border-t border-white/10 pt-3">
+          <div
+            data-guide="notifications-bell"
+            className={cn("flex justify-end px-1", collapsed && "lg:justify-center lg:px-0")}
+          >
+            <UserNotificationsBell triggerClassName="text-white/70 hover:bg-white/10 hover:text-white" />
           </div>
           {account.isAdmin && (
             <Link
@@ -260,7 +268,7 @@ export function AppShell({
               title={collapsed ? "Administration" : undefined}
               aria-label="Administration"
               className={cn(
-                "flex h-10 items-center gap-3 rounded-lg text-sm font-semibold text-primary hover:bg-primary/10",
+                "flex h-10 items-center gap-3 rounded-lg text-sm font-semibold text-emerald-300 hover:bg-white/10 hover:text-white",
                 "px-3",
                 collapsed && "lg:justify-center lg:px-0",
               )}
@@ -269,32 +277,32 @@ export function AppShell({
               <span className={cn(collapsed && "lg:hidden")}>Administration</span>
             </Link>
           )}
-          <div className={cn("rounded-xl border bg-background/60 p-3", collapsed && "lg:p-1.5")}>
+          <div className={cn("rounded-xl border border-white/10 bg-white/5 p-3", collapsed && "lg:p-1.5")}>
             <Link
               href="/parametres"
-              className={cn("flex items-center gap-3 rounded-lg hover:text-primary", collapsed && "justify-center")}
+              className={cn("flex items-center gap-3 rounded-lg hover:text-white", collapsed && "justify-center")}
               title={collapsed ? `${account.name || account.email} · Paramètres` : undefined}
             >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-sm font-bold text-emerald-300">
                 {initial}
               </span>
               <span className={cn("min-w-0", collapsed && "lg:hidden")}>
                 <span className="block truncate text-sm font-semibold" title={account.name || account.email}>
                   {account.name || account.email}
                 </span>
-                <span className="block truncate text-xs text-muted-foreground" title={account.email}>
+                <span className="block truncate text-xs text-white/55" title={account.email}>
                   {account.email}
                 </span>
               </span>
             </Link>
             <Link
               href="/parametres"
-              className={cn("mt-2 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-primary", collapsed && "lg:hidden")}
+              className={cn("mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-white/80 hover:text-white", collapsed && "lg:hidden")}
             >
               <Settings className="size-4" /> Mon profil
             </Link>
             {account.isAdmin && (
-              <span className={cn("mt-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary", collapsed && "lg:hidden")}>
+              <span className={cn("mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300", collapsed && "lg:hidden")}>
                 <ShieldCheck className="size-3" /> Administrateur
               </span>
             )}
@@ -304,7 +312,7 @@ export function AppShell({
                 title={collapsed ? "Se déconnecter" : undefined}
                 aria-label="Se déconnecter"
                 className={cn(
-                  "mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-primary",
+                  "mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-white/75 hover:text-white",
                   collapsed && "lg:mx-auto lg:flex lg:justify-center",
                 )}
               >
@@ -321,6 +329,7 @@ export function AppShell({
           <div className="flex min-w-0 items-center gap-1">
             <button
               type="button"
+              data-guide="sidebar-toggle"
               onClick={() => setMobileMenuOpen(true)}
               className="rounded-lg p-2 text-muted-foreground hover:bg-secondary"
               aria-label="Ouvrir le menu"
@@ -332,7 +341,7 @@ export function AppShell({
               <BrandMark className="[&_img]:h-8 [&_img]:max-w-[132px] [&_img]:sm:h-9 [&_img]:sm:max-w-[160px]" />
             </Link>
           </div>
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div data-guide="notifications-bell" className="flex shrink-0 items-center gap-0.5">
             <UserNotificationsBell />
           </div>
         </header>

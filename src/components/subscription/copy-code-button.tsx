@@ -2,6 +2,7 @@
 import * as React from "react";
 import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
 /** Copie un code d'activation avec repli pour les navigateurs sans Clipboard API. */
@@ -46,6 +47,7 @@ export function CopyCodeButton({
   label?: string;
 }) {
   const [state, setState] = React.useState<"idle" | "copied" | "error">("idle");
+  const toast = useToast();
 
   React.useEffect(() => {
     if (state === "idle") return;
@@ -62,6 +64,15 @@ export function CopyCodeButton({
         onClick={async () => {
           const ok = await copyText(code);
           setState(ok ? "copied" : "error");
+          toast(
+            ok
+              ? { title: "Code copié avec succès !", description: "Collez-le dans le champ d'activation.", kind: "success" }
+              : {
+                  title: "Copie impossible",
+                  description: "Sélectionnez le code manuellement pour le copier.",
+                  kind: "error",
+                },
+          );
         }}
       >
         {state === "copied" ? <Check /> : <Copy />}
