@@ -176,6 +176,39 @@ function applyCustomization(theme: DocumentTheme, c?: DocumentCustomization): Do
   };
 }
 
+type PdfStyles = ReturnType<typeof makeStyles>;
+
+function PdfMeta({
+  s,
+  effectiveTheme,
+  draft,
+  color,
+  align = "right",
+}: {
+  s: PdfStyles;
+  effectiveTheme: DocumentTheme;
+  draft: DocumentDraft;
+  color: string;
+  align?: "right" | "center" | "left";
+}) {
+  return (
+    <View style={{ alignItems: align === "right" ? "flex-end" : align === "center" ? "center" : "flex-start" }}>
+      {draft.numero ? (
+        <Text style={[s.metaLine, { color, fontFamily: effectiveTheme.fonts.bodyBold }]}>N° {draft.numero}</Text>
+      ) : (
+        <Text style={[s.draftTag, { color, borderColor: color }]}>BROUILLON · numéro attribué à l&apos;enregistrement</Text>
+      )}
+      <Text style={[s.metaLine, { color }]}>Date : {formatDateLong(draft.date)}</Text>
+      {draft.dueDate ? <Text style={[s.metaLine, { color }]}>Échéance : {formatDateLong(draft.dueDate)}</Text> : null}
+    </View>
+  );
+}
+
+function PdfLogo({ s, logoUrl, logoSize }: { s: PdfStyles; logoUrl: string | null | undefined; logoSize: number }) {
+  if (!logoUrl) return null;
+  return <Image src={logoUrl} style={[s.logo, { maxWidth: logoSize, maxHeight: logoSize * 0.72 }]} />;
+}
+
 export function DocumentPdf({ draft, company, theme, totals, customization }: DocumentPdfProps) {
   const effectiveTheme = applyCustomization(theme, customization);
   const s = makeStyles(effectiveTheme, customization);
@@ -212,23 +245,6 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
   const totalById = new Map(totals.lines.map((l) => [l.id, l.total]));
   const contactParts = [company.phone && displayPhone(company.phone), [company.neighborhood, company.city].filter(Boolean).join(", ")].filter(Boolean);
 
-  const Meta = ({ color, align = "right" }: { color: string; align?: "right" | "center" | "left" }) => (
-    <View style={{ alignItems: align === "right" ? "flex-end" : align === "center" ? "center" : "flex-start" }}>
-      {draft.numero ? (
-        <Text style={[s.metaLine, { color, fontFamily: effectiveTheme.fonts.bodyBold }]}>N° {draft.numero}</Text>
-      ) : (
-        <Text style={[s.draftTag, { color, borderColor: color }]}>BROUILLON · numéro attribué à l&apos;enregistrement</Text>
-      )}
-      <Text style={[s.metaLine, { color }]}>Date : {formatDateLong(draft.date)}</Text>
-      {draft.dueDate ? <Text style={[s.metaLine, { color }]}>Échéance : {formatDateLong(draft.dueDate)}</Text> : null}
-    </View>
-  );
-
-  const Logo = () =>
-    showLogo && company.logoUrl ? (
-      <Image src={company.logoUrl} style={[s.logo, { maxWidth: logoSize, maxHeight: logoSize * 0.72 }]} />
-    ) : null;
-
   return (
     <Document title={`${label} ${draft.numero ?? "brouillon"} — ${companyName}`} author={companyName} creator="FACTURE PRO" producer="FACTURE PRO" language="fr">
       <Page size="A4" style={s.page}>
@@ -250,7 +266,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
               </View>
               <View style={[s.titleBlock, { alignItems: customization?.documentInfoPosition === "left" ? "flex-start" : "flex-end" }]}>
                 <Text style={s.title}>{titleText}</Text>
-                {showDocumentInfo && <Meta color={p.onPrimary} align={customization?.documentInfoPosition === "left" ? "left" : "right"} />}
+                {showDocumentInfo && <PdfMeta s={s} effectiveTheme={effectiveTheme} draft={draft} color={p.onPrimary} align={customization?.documentInfoPosition === "left" ? "left" : "right"} />}
               </View>
             </View>
             {effectiveTheme.accentBar && <View style={s.accentBar} />}
@@ -263,7 +279,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
               <View style={s.companyBlock}>
                 {showLogo && company.logoUrl && (
                   <View style={logoMargin}>
-                    <Logo />
+                    <PdfLogo s={s} logoUrl={showLogo ? company.logoUrl : null} logoSize={logoSize} />
                   </View>
                 )}
                 <View>
@@ -277,7 +293,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
               </View>
               <View style={[s.titleBlock, { alignItems: customization?.documentInfoPosition === "left" ? "flex-start" : "flex-end" }]}>
                 <Text style={s.title}>{titleText}</Text>
-                {showDocumentInfo && <Meta color={p.text} align={customization?.documentInfoPosition === "left" ? "left" : "right"} />}
+                {showDocumentInfo && <PdfMeta s={s} effectiveTheme={effectiveTheme} draft={draft} color={p.text} align={customization?.documentInfoPosition === "left" ? "left" : "right"} />}
               </View>
             </View>
             {showCompany && company.slogan ? (
@@ -295,7 +311,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
               <View style={s.companyBlock}>
                 {showLogo && company.logoUrl && (
                   <View style={logoMargin}>
-                    <Logo />
+                    <PdfLogo s={s} logoUrl={showLogo ? company.logoUrl : null} logoSize={logoSize} />
                   </View>
                 )}
                 <View>
@@ -310,7 +326,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
               </View>
               <View style={s.splitBox}>
                 <Text style={[s.title, { color: p.onPrimary }]}>{titleText}</Text>
-                {showDocumentInfo && <Meta color={p.onPrimary} align={customization?.documentInfoPosition === "left" ? "left" : "right"} />}
+                {showDocumentInfo && <PdfMeta s={s} effectiveTheme={effectiveTheme} draft={draft} color={p.onPrimary} align={customization?.documentInfoPosition === "left" ? "left" : "right"} />}
               </View>
             </View>
             {effectiveTheme.accentBar && <View style={s.accentBar} />}
@@ -323,7 +339,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
               <View style={s.companyBlock}>
                 {showLogo && company.logoUrl && (
                   <View style={logoMargin}>
-                    <Logo />
+                    <PdfLogo s={s} logoUrl={showLogo ? company.logoUrl : null} logoSize={logoSize} />
                   </View>
                 )}
                 <View>
@@ -338,7 +354,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
               </View>
               <View style={s.stampBox}>
                 <Text style={s.title}>{titleText}</Text>
-                {showDocumentInfo && <Meta color={p.textMuted} align={customization?.documentInfoPosition === "left" ? "left" : "right"} />}
+                {showDocumentInfo && <PdfMeta s={s} effectiveTheme={effectiveTheme} draft={draft} color={p.textMuted} align={customization?.documentInfoPosition === "left" ? "left" : "right"} />}
               </View>
             </View>
             {effectiveTheme.accentBar && <View style={s.accentBar} />}
@@ -355,7 +371,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
             <View style={s.minimalHeader}>
             {showLogo && company.logoUrl && (
               <View style={{ marginBottom: 10 }}>
-                <Logo />
+                <PdfLogo s={s} logoUrl={showLogo ? company.logoUrl : null} logoSize={logoSize} />
               </View>
             )}
             <Text style={{ fontFamily: effectiveTheme.fonts.heading, fontSize: 16, letterSpacing: 1.5, color: p.text }}>{showCompany ? companyName : ""}</Text>
@@ -365,7 +381,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
             <View style={[s.hairline, { alignSelf: "stretch" }]} />
             <Text style={s.title}>{titleText}</Text>
             <View style={{ marginTop: 4 }}>
-              {showDocumentInfo && <Meta color={p.textMuted} align={customization?.documentInfoPosition === "left" ? "left" : "center"} />}
+              {showDocumentInfo && <PdfMeta s={s} effectiveTheme={effectiveTheme} draft={draft} color={p.textMuted} align={customization?.documentInfoPosition === "left" ? "left" : "center"} />}
             </View>
           </View>
           </>

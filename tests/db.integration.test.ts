@@ -114,7 +114,7 @@ describe("Base de données (PostgreSQL réel)", { skip: !ADMIN_URL && "TEST_DATA
   });
 
   it("Better Auth (code officiel 1.7.29) ne signale aucun écart avec le schéma Drizzle", async (t) => {
-    let check: { diffSchema: Function; getExpectedSchema: Function; twoFactorSchema: unknown };
+    let check: { diffSchema: (...args: unknown[]) => unknown; getExpectedSchema: (...args: unknown[]) => unknown; twoFactorSchema: unknown };
     try {
       check = await import("better-auth-schema-check" as string);
     } catch {

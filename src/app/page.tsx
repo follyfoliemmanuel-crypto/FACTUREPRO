@@ -16,23 +16,34 @@ const FEATURES = [
   { icon: Smartphone, title: "Pensé pour le téléphone", text: "Rapide, lisible et simple, même avec une connexion limitée." },
 ];
 
-export default async function LandingPage() {
-  // Utilisateur encore connecté (session valide en base) : retour direct à son espace,
-  // au lieu de la page d'accueil qui l'invitait à se reconnecter.
+export default async function LandingPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ vitrine?: string }>;
+}) {
+  const params = searchParams ? await searchParams : {};
   const destination = await signedInDestination();
-  if (destination) redirect(destination);
+  if (destination && params.vitrine !== "1") redirect(destination);
   return (
     <div className="min-h-dvh bg-[radial-gradient(ellipse_80%_60%_at_50%_-20%,hsl(var(--primary)/0.08),transparent)] bg-background">
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/90 backdrop-blur">
         <div className="container flex h-16 items-center justify-between">
           <BrandMark />
           <div className="flex items-center gap-2">
-            <Link href="/connexion" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
-              Se connecter
-            </Link>
-            <Link href="/inscription" className={cn(buttonVariants({ size: "sm" }))}>
-              Créer un compte
-            </Link>
+            {destination ? (
+              <Link href={destination} className={cn(buttonVariants({ size: "sm" }))}>
+                Mon espace <ArrowRight />
+              </Link>
+            ) : (
+              <>
+                <Link href="/connexion" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
+                  Se connecter
+                </Link>
+                <Link href="/inscription" className={cn(buttonVariants({ size: "sm" }))}>
+                  Créer un compte
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>

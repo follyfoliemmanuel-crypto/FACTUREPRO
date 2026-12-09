@@ -116,7 +116,7 @@ describe("FACTURE PRO v1 — base réelle", { skip: !ADMIN_URL && "TEST_DATABASE
     });
 
     it("Better Auth 1.7.29 (code officiel) valide le schéma Drizzle", async (t) => {
-      let check: { diffSchema: Function; getExpectedSchema: Function; twoFactorSchema: unknown };
+      let check: { diffSchema: (...args: unknown[]) => unknown; getExpectedSchema: (...args: unknown[]) => unknown; twoFactorSchema: unknown };
       try {
         check = await import("better-auth-schema-check" as string);
       } catch {

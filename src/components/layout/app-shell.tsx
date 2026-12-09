@@ -88,7 +88,7 @@ export function AppShell({
         )}
       >
         <div className="flex items-center justify-between gap-2 px-1">
-          <Link href="/" className="px-1" aria-label="Accueil du site">
+          <Link href="/tableau-de-bord" className="px-1" aria-label="Tableau de bord">
             <BrandMark />
           </Link>
           <button
@@ -105,7 +105,7 @@ export function AppShell({
         </Link>
         <nav className="mt-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-3 pr-1" aria-label="Navigation principale">
           <Link
-            href="/"
+            href="/?vitrine=1"
             aria-current={pathname === "/" ? "page" : undefined}
             className={cn(
               "flex h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
