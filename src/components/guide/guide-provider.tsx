@@ -22,6 +22,12 @@ interface GuideContextValue {
   refreshProgress: () => Promise<void>;
 }
 
+function closeTemporaryPanels() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent("fp:close-guide-notifications"));
+  window.dispatchEvent(new CustomEvent("fp:close-guide-menu"));
+}
+
 function phasesOf(step: GuideStep | undefined): GuidePhase[] {
   if (!step) return [];
   if (step.phases?.length) return step.phases;
@@ -94,6 +100,7 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
     async (guideId: string, initialStep = 0) => {
       const g = GUIDES.find((item) => item.id === guideId);
       const bounded = g ? Math.max(0, Math.min(g.steps.length - 1, initialStep)) : 0;
+      closeTemporaryPanels();
       setWelcomePrompt(false);
       setActiveGuideId(guideId);
       setStepIndex(bounded);
@@ -116,6 +123,7 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
   const endGuide = React.useCallback(
     async (markComplete = false) => {
       if (!activeGuideId) {
+        closeTemporaryPanels();
         setOpen(false);
         setPhaseIndex(0);
         return;
@@ -125,6 +133,7 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
         step: stepIndex,
         action: markComplete ? "complete" : "ignore",
       });
+      closeTemporaryPanels();
       setActiveGuideId(null);
       setStepIndex(0);
       setPhaseIndex(0);
@@ -136,6 +145,7 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
 
   const nextStep = React.useCallback(async () => {
     if (!activeGuide) return;
+    closeTemporaryPanels();
     const currentStep = activeGuide.steps[stepIndex];
     const phases = phasesOf(currentStep);
 
@@ -159,6 +169,7 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
 
   const prevStep = React.useCallback(async () => {
     if (!activeGuide) return;
+    closeTemporaryPanels();
     if (phaseIndex > 0) {
       setPhaseIndex((value) => Math.max(0, value - 1));
       await saveGuideProgressAction({ guideId: activeGuide.id, step: stepIndex, action: "step" });

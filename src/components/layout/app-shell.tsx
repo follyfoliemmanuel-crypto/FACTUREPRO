@@ -125,8 +125,13 @@ export function AppShell({
     const openForGuide = () => {
       if (window.innerWidth < 1024) setMobileMenuOpen(true);
     };
+    const closeForGuide = () => setMobileMenuOpen(false);
     window.addEventListener("fp:open-guide-menu", openForGuide);
-    return () => window.removeEventListener("fp:open-guide-menu", openForGuide);
+    window.addEventListener("fp:close-guide-menu", closeForGuide);
+    return () => {
+      window.removeEventListener("fp:open-guide-menu", openForGuide);
+      window.removeEventListener("fp:close-guide-menu", closeForGuide);
+    };
   }, []);
 
   function toggleCollapsed() {

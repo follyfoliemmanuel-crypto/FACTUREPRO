@@ -165,8 +165,13 @@ export function NotificationBell({
 
   React.useEffect(() => {
     const openForGuide = () => setOpen(true);
+    const closeForGuide = () => setOpen(false);
     window.addEventListener("fp:open-guide-notifications", openForGuide);
-    return () => window.removeEventListener("fp:open-guide-notifications", openForGuide);
+    window.addEventListener("fp:close-guide-notifications", closeForGuide);
+    return () => {
+      window.removeEventListener("fp:open-guide-notifications", openForGuide);
+      window.removeEventListener("fp:close-guide-notifications", closeForGuide);
+    };
   }, []);
 
   React.useEffect(() => {
