@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { X, ChevronLeft, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,8 @@ export function useGuide() {
 export function GuideProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const queryKey = searchParams.toString();
   const [open, setOpen] = React.useState(false);
   const [activeGuideId, setActiveGuideId] = React.useState<string | null>(null);
   const [stepIndex, setStepIndex] = React.useState(0);
@@ -171,16 +173,23 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
     await refreshProgress();
   }, [activeGuide, stepIndex, phaseIndex, refreshProgress]);
 
-  // Navigate if phase requires href and we're not there
+  // Navigate if phase requires href (path + query) and we're not there
   React.useEffect(() => {
     if (!activeGuide) return;
     const phase = phaseAt(activeGuide.steps[stepIndex], phaseIndex);
     const href = phase?.href;
-    const targetPath = href?.split("?")[0];
-    if (targetPath && href && pathname !== targetPath && !pathname.startsWith(targetPath + "/")) {
-      router.push(href);
-    }
-  }, [activeGuide, stepIndex, phaseIndex, pathname, router]);
+    if (!href) return;
+
+    // Base arbitraire : uniquement pour parser les href internes de façon fiable.
+    const targetUrl = new URL(href, "http://facture-pro.local");
+    const targetPath = targetUrl.pathname;
+    const pathMatches = pathname === targetPath || pathname.startsWith(targetPath + "/");
+    let queryMatches = true;
+    targetUrl.searchParams.forEach((value, key) => {
+      if (searchParams.get(key) !== value) queryMatches = false;
+    });
+    if (!pathMatches || !queryMatches) router.push(href);
+  }, [activeGuide, stepIndex, phaseIndex, pathname, queryKey, router, searchParams]);
 
   return (
     <GuideCtx.Provider
@@ -212,6 +221,18 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
 
 function clampNumber(value: number, min: number, max: number): number {
   return max < min ? min : Math.max(min, Math.min(value, max));
+}
+
+/** Rayon réellement rendu du coin supérieur gauche, converti en pixels. */
+function readBorderRadius(style: CSSStyleDeclaration, el: HTMLElement): number {
+  const raw = style.borderTopLeftRadius || style.borderRadius || "0";
+  const rect = el.getBoundingClientRect();
+  const maxRadius = Math.max(0, Math.min(rect.width, rect.height) / 2);
+  if (raw.endsWith("%")) {
+    const percent = Number.parseFloat(raw) || 0;
+    return Math.min(maxRadius, Math.max(0, percent / 100) * Math.min(rect.width, rect.height));
+  }
+  return Math.min(maxRadius, Math.max(0, Number.parseFloat(raw) || 0));
 }
 
 /** Place la bulle sans la faire chevaucher la cible si un espace haut/bas/côté existe. */
@@ -313,7 +334,11 @@ function computeBubbleLayout(
 function GuideOverlay() {
   const { open, activeGuide, stepIndex, phaseIndex, nextStep, prevStep, endGuide } = useGuide();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const queryKey = searchParams.toString();
   const [rect, setRect] = React.useState<DOMRect | null>(null);
+  const [rectKey, setRectKey] = React.useState("");
+  const [targetRadius, setTargetRadius] = React.useState(0);
   const [viewport, setViewport] = React.useState({ width: 0, height: 0 });
   const [bubbleHeight, setBubbleHeight] = React.useState(240);
   const bubbleRef = React.useRef<HTMLDivElement | null>(null);
@@ -326,9 +351,16 @@ function GuideOverlay() {
   React.useEffect(() => {
     if (!open || !targetsKey) {
       setRect(null);
+      setRectKey("");
+      setTargetRadius(0);
       return;
     }
+    // Ne jamais conserver le spotlight de l'étape précédente pendant la recherche.
+    setRect(null);
+    setRectKey("");
+    setTargetRadius(0);
     let disposed = false;
+    let resizeObserver: ResizeObserver | null = null;
     const timers: number[] = [];
     const names = targetsKey.split("|");
 
@@ -353,22 +385,37 @@ function GuideOverlay() {
       setViewport({ width: window.innerWidth, height: window.innerHeight });
       const el = findVisible();
       if (!el) {
+        resizeObserver?.disconnect();
         setRect(null);
+        setRectKey("");
+        setTargetRadius(0);
         return;
       }
+      const style = window.getComputedStyle(el);
       setRect(el.getBoundingClientRect());
+      setRectKey(targetsKey);
+      setTargetRadius(readBorderRadius(style, el));
+      // La cible réellement éclairée peut différer du sélecteur principal ou d'un secours.
     };
 
     const reveal = (shouldScroll: boolean) => {
       if (disposed) return;
       const el = findVisible();
       if (!el) {
+        setRect(null);
+        setRectKey("");
+        setTargetRadius(0);
         // Élément dynamique / menu fermé : ouvrir le conteneur puis réessayer sans cibler au mauvais endroit.
         window.dispatchEvent(new CustomEvent("fp:open-guide-menu"));
         if (names.includes("notifications-panel")) {
           window.dispatchEvent(new CustomEvent("fp:open-guide-notifications"));
         }
         return;
+      }
+      resizeObserver?.disconnect();
+      if (typeof ResizeObserver !== "undefined") {
+        resizeObserver = new ResizeObserver(() => measure());
+        resizeObserver.observe(el);
       }
       if (shouldScroll) el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
       measure();
@@ -384,11 +431,12 @@ function GuideOverlay() {
     window.addEventListener("scroll", measure, true);
     return () => {
       disposed = true;
+      resizeObserver?.disconnect();
       timers.forEach((t) => window.clearTimeout(t));
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", measure, true);
     };
-  }, [open, targetsKey, stepIndex, phaseIndex, pathname]);
+  }, [open, targetsKey, stepIndex, phaseIndex, pathname, queryKey]);
 
   const vw = viewport.width || (typeof window !== "undefined" ? window.innerWidth : 1024);
   const vh = viewport.height || 800;
@@ -406,21 +454,34 @@ function GuideOverlay() {
   const total = activeGuide.steps.length;
   const last = stepIndex === total - 1;
   const pct = Math.round(((stepIndex + 1) / total) * 100);
-  const spotlightPad = 6;
-  const layout = computeBubbleLayout(rect, vw, vh, bubbleWidth, bubbleHeight);
+  const activeRect = rect && rectKey === targetsKey ? rect : null;
+  const spotlightPad = activeRect ? clampNumber(Math.min(activeRect.width, activeRect.height) * 0.06, 4, 10) : 6;
+  const layout = computeBubbleLayout(activeRect, vw, vh, bubbleWidth, bubbleHeight);
 
   const close = () => void endGuide(false);
-  const spotTop = rect ? Math.max(4, rect.top - spotlightPad) : 0;
-  const spotLeft = rect ? Math.max(4, rect.left - spotlightPad) : 0;
-  const spotWidth = rect ? Math.min(rect.width + spotlightPad * 2, vw - 8) : 0;
-  const spotHeight = rect ? rect.height + spotlightPad * 2 : 0;
-  const dim = "pointer-events-auto absolute cursor-default bg-black/55";
+  const spotTop = activeRect ? Math.max(4, activeRect.top - spotlightPad) : 0;
+  const spotLeft = activeRect ? Math.max(4, activeRect.left - spotlightPad) : 0;
+  const spotWidth = activeRect ? activeRect.width + spotlightPad * 2 : 0;
+  const spotHeight = activeRect ? activeRect.height + spotlightPad * 2 : 0;
+  const spotRadius = activeRect ? clampNumber(targetRadius + spotlightPad, 0, Math.min(spotWidth, spotHeight) / 2) : 0;
+  const dim = "pointer-events-auto absolute cursor-default bg-transparent";
+  const maskId = "fp-guide-spotlight-mask";
 
   return (
-    <div className={cn("fixed inset-0 z-[100]", rect && "pointer-events-none")} aria-live="polite">
-      {rect ? (
+    <div className={cn("fixed inset-0 z-[100]", activeRect && "pointer-events-none")} aria-live="polite">
+      {activeRect ? (
         <>
-          {/* 4 panneaux sombres ; la zone ciblée reste entièrement libre et au-dessus. */}
+          {/* SVG mask : découpe réellement la cible, rayon et dimensions recalculés ; clics hors cible bloqués. */}
+          <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+            <defs>
+              <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={vw} height={vh}>
+                <rect x={0} y={0} width={vw} height={vh} fill="white" />
+                <rect x={spotLeft} y={spotTop} width={spotWidth} height={spotHeight} rx={spotRadius} ry={spotRadius} fill="black" />
+              </mask>
+            </defs>
+            <rect x={0} y={0} width={vw} height={vh} fill="black" fillOpacity="0.55" mask={`url(#${maskId})`} />
+          </svg>
+          {/* 4 zones transparentes ; la zone ciblée reste entièrement libre et au-dessus. */}
           <button type="button" aria-label="Fermer le tutoriel" className={dim} style={{ top: 0, left: 0, right: 0, height: spotTop }} onClick={close} />
           <button
             type="button"
@@ -450,12 +511,13 @@ function GuideOverlay() {
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute rounded-xl transition-all duration-200"
+            className="pointer-events-none absolute transition-all duration-200"
             style={{
               top: spotTop,
               left: spotLeft,
               width: spotWidth,
               height: spotHeight,
+              borderRadius: spotRadius,
               // Contour lumineux discret ; aucun voile n'est posé sur la cible.
               boxShadow: "0 0 0 3px hsl(160 84% 45% / 0.9), 0 0 18px hsl(160 84% 45% / 0.5)",
             }}
@@ -484,7 +546,7 @@ function GuideOverlay() {
           maxHeight: layout.maxHeight,
         }}
       >
-        {rect && layout.arrowSide && (
+        {activeRect && layout.arrowSide && (
           <span
             aria-hidden
             className="absolute size-3 rotate-45 border-primary/25 bg-card"

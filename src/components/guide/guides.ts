@@ -65,7 +65,6 @@ const onboardingSteps: GuideStep[] = [
         title: "Votre panneau de notifications",
         body: "Lisez le message complet, ouvrez le détail, marquez comme lu, puis accédez à toutes les notifications.",
         target: "notifications-panel",
-        targetFallbacks: ["notifications-bell"],
       },
     ],
   },
@@ -79,7 +78,6 @@ const onboardingSteps: GuideStep[] = [
         title: "Menu accessible",
         body: "Réduisez ou déployez le menu sur ordinateur ; ouvrez le tiroir sur mobile pour choisir une rubrique.",
         target: "sidebar-toggle",
-        targetFallbacks: ["nav-dashboard"],
         href: "/tableau-de-bord",
       },
     ],
@@ -95,7 +93,6 @@ const onboardingSteps: GuideStep[] = [
         title: "Vos informations d'entreprise",
         body: "Renseignez le nom, le téléphone, l'adresse, la ville, puis enregistrez.",
         target: "company-form",
-        targetFallbacks: ["company-page"],
         href: "/entreprise",
       },
       { id: "logo", title: "Votre logo", body: "Importez votre logo pour vos PDF et la création des couleurs.", target: "company-logo" },
@@ -112,7 +109,6 @@ const onboardingSteps: GuideStep[] = [
         title: "Choisir et ajuster votre design",
         body: "Importez un logo, choisissez une proposition, puis ajustez les couleurs, le modèle et la mise en page.",
         target: "personalization-content",
-        targetFallbacks: ["design-page"],
         href: "/entreprise/design",
       },
     ],
@@ -128,7 +124,6 @@ const onboardingSteps: GuideStep[] = [
         title: "Ajouter un client",
         body: "Cliquez ici pour ajouter le nom, le téléphone et le quartier d'un nouveau client.",
         target: "clients-add",
-        targetFallbacks: ["clients-page"],
         href: "/clients",
       },
       {
@@ -136,7 +131,6 @@ const onboardingSteps: GuideStep[] = [
         title: "Vos clients enregistrés",
         body: "Consultez, recherchez, modifiez ou supprimez vos clients ; leur historique documentaire est conservé.",
         target: "clients-list",
-        targetFallbacks: ["clients-page"],
       },
     ],
   },
@@ -187,7 +181,7 @@ const onboardingSteps: GuideStep[] = [
     body: "Ouvrez un document pour télécharger le PDF, partager ou envoyer sur WhatsApp. Tous vos documents restent archivés ici.",
     phases: [
       { id: "menu", title: "Ouvrir Documents", body: "Retrouvez vos devis et factures archivés.", target: "nav-documents" },
-      { id: "document", title: "Choisir un document", body: "Cliquez sur un document pour ouvrir son PDF et ses actions.", target: "documents-list", targetFallbacks: ["documents-page"], href: "/documents" },
+      { id: "document", title: "Choisir un document", body: "Cliquez sur un document pour ouvrir son PDF et ses actions.", target: "documents-list", href: "/documents" },
     ],
   },
   {
@@ -213,8 +207,8 @@ const onboardingSteps: GuideStep[] = [
     phases: [
       { id: "menu", title: "Ouvrir Abonnement", body: "Retrouvez votre formule, votre statut et vos commandes.", target: "nav-subscription" },
       { id: "status", title: "Votre statut d'abonnement", body: "Consultez l'activation, la date d'expiration et les avantages inclus.", target: "subscription-status", href: "/abonnement" },
-      { id: "payment", title: "Payer par Mobile Money", body: "Envoyez votre paiement, puis déclarez la référence et les informations demandées.", target: "subscription-payment", targetFallbacks: ["subscription-actions"] },
-      { id: "code", title: "Saisir un code d'activation", body: "Si vous avez reçu un code, saisissez-le ici pour renouveler votre abonnement.", target: "subscription-code", targetFallbacks: ["subscription-actions"] },
+      { id: "payment", title: "Payer par Mobile Money", body: "Envoyez votre paiement, puis déclarez la référence et les informations demandées.", target: "subscription-payment" },
+      { id: "code", title: "Saisir un code d'activation", body: "Si vous avez reçu un code, saisissez-le ici pour renouveler votre abonnement.", target: "subscription-code" },
     ],
   },
 ];
