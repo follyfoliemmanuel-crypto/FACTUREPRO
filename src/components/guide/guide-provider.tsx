@@ -13,7 +13,8 @@ interface GuideContextValue {
   activeGuide: GuideDef | null;
   stepIndex: number;
   progress: GuideProgressState | null;
-  startGuide: (guideId: string) => void;
+  startGuide: (guideId: string, initialStep?: number) => void;
+  resumeGuide: (guideId: string) => void;
   nextStep: () => void;
   prevStep: () => void;
   endGuide: (markComplete?: boolean) => void;
@@ -67,15 +68,25 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
   }, [refreshProgress]);
 
   const startGuide = React.useCallback(
-    async (guideId: string) => {
+    async (guideId: string, initialStep = 0) => {
+      const g = GUIDES.find((item) => item.id === guideId);
+      const bounded = g ? Math.max(0, Math.min(g.steps.length - 1, initialStep)) : 0;
       setWelcomePrompt(false);
       setActiveGuideId(guideId);
-      setStepIndex(0);
+      setStepIndex(bounded);
       setOpen(true);
-      await saveGuideProgressAction({ guideId, step: 0, action: "start" });
+      await saveGuideProgressAction({ guideId, step: bounded, action: "start" });
       await refreshProgress();
     },
     [refreshProgress],
+  );
+
+  const resumeGuide = React.useCallback(
+    (guideId: string) => {
+      const step = progress?.lastGuide === guideId ? progress.lastStep : 0;
+      void startGuide(guideId, step);
+    },
+    [progress, startGuide],
   );
 
   const endGuide = React.useCallback(
@@ -121,14 +132,15 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (!activeGuide) return;
     const step = activeGuide.steps[stepIndex];
-    if (step?.href && pathname !== step.href && !pathname.startsWith(step.href + "/")) {
+    const targetPath = step?.href?.split("?")[0];
+    if (targetPath && step.href && pathname !== targetPath && !pathname.startsWith(targetPath + "/")) {
       router.push(step.href);
     }
   }, [activeGuide, stepIndex, pathname, router]);
 
   return (
     <GuideCtx.Provider
-      value={{ open, setOpen, activeGuide, stepIndex, progress, startGuide, nextStep, prevStep, endGuide, refreshProgress }}
+      value={{ open, setOpen, activeGuide, stepIndex, progress, startGuide, resumeGuide, nextStep, prevStep, endGuide, refreshProgress }}
     >
       {children}
       {welcomePrompt && !open && (
@@ -143,7 +155,7 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
                 Démarrer le guide
               </Button>
               <Button type="button" variant="outline" onClick={() => void dismissWelcomePrompt()}>
-                Ignorer pour l'instant
+                Ignorer pour l&apos;instant
               </Button>
             </div>
           </div>
@@ -156,6 +168,7 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
 
 function GuideOverlay() {
   const { open, activeGuide, stepIndex, nextStep, prevStep, endGuide } = useGuide();
+  const pathname = usePathname();
   const [rect, setRect] = React.useState<DOMRect | null>(null);
 
   const step = activeGuide?.steps[stepIndex];
@@ -165,22 +178,36 @@ function GuideOverlay() {
       setRect(null);
       return;
     }
-    const el = document.querySelector(`[data-guide="${step.target}"]`);
-    if (!el) {
-      setRect(null);
-      return;
-    }
-    const update = () => setRect(el.getBoundingClientRect());
-    update();
+    const update = () => {
+      const el = document.querySelector(`[data-guide="${step.target}"]`);
+      if (!el) {
+        setRect(null);
+        return;
+      }
+      setRect(el.getBoundingClientRect());
+    };
+    const scrollAndMeasure = () => {
+      const el = document.querySelector(`[data-guide="${step.target}"]`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      update();
+    };
+    scrollAndMeasure();
+    const timer = window.setTimeout(scrollAndMeasure, 300);
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
-  }, [open, step?.target, stepIndex]);
+  }, [open, step?.target, stepIndex, pathname]);
 
   if (!open || !activeGuide || !step) return null;
+
+  const pct = Math.round(((stepIndex + 1) / activeGuide.steps.length) * 100);
+  const targetInBottomHalf = rect ? rect.top > window.innerHeight * 0.55 : false;
 
   return (
     <div className="fixed inset-0 z-[100]" aria-live="polite">
@@ -189,29 +216,32 @@ function GuideOverlay() {
       {/* highlight */}
       {rect && (
         <div
-          className="absolute rounded-lg ring-4 ring-primary ring-offset-2 ring-offset-transparent pointer-events-none transition-all"
+          className="pointer-events-none absolute rounded-lg ring-4 ring-primary ring-offset-2 ring-offset-transparent transition-all"
           style={{ top: rect.top - 6, left: rect.left - 6, width: rect.width + 12, height: rect.height + 12 }}
         />
       )}
       {/* panel */}
       <div
         className={cn(
-          "absolute left-4 right-4 mx-auto max-w-md rounded-xl border bg-card p-4 shadow-xl sm:left-auto sm:right-6 sm:top-24 sm:w-[380px]",
+          "fixed left-4 right-4 mx-auto max-w-md rounded-xl border bg-card p-4 shadow-xl sm:left-auto sm:right-6 sm:w-[390px]",
+          targetInBottomHalf ? "top-16 sm:top-20" : "bottom-6 sm:bottom-auto sm:top-24",
         )}
-        style={!rect ? { top: "30%" } : undefined}
       >
         <div className="flex items-start justify-between gap-2">
-          <div>
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-primary">
-              Étape {stepIndex + 1}/{activeGuide.steps.length}
+              Étape {stepIndex + 1} sur {activeGuide.steps.length}
             </p>
             <h3 className="font-display text-lg font-bold">{step.title}</h3>
           </div>
-          <button type="button" onClick={() => endGuide(false)} aria-label="Fermer" className="rounded-md p-1 hover:bg-secondary">
+          <button type="button" onClick={() => endGuide(false)} aria-label="Fermer le tutoriel" className="rounded-md p-1.5 hover:bg-secondary">
             <X className="size-4" />
           </button>
         </div>
-        <p className="mt-2 text-sm text-muted-foreground">{step.body}</p>
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+          <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${pct}%` }} />
+        </div>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" size="sm" onClick={prevStep} disabled={stepIndex === 0}>
             <ChevronLeft /> Précédent
@@ -219,8 +249,13 @@ function GuideOverlay() {
           <Button type="button" size="sm" onClick={nextStep}>
             {stepIndex === activeGuide.steps.length - 1 ? "Terminer" : "Suivant"} <ChevronRight />
           </Button>
+          {stepIndex < activeGuide.steps.length - 1 && (
+            <Button type="button" variant="ghost" size="sm" onClick={nextStep}>
+              Passer
+            </Button>
+          )}
           <button type="button" onClick={() => endGuide(false)} className="ml-auto text-xs text-muted-foreground hover:underline">
-            Mettre en pause
+            Quitter
           </button>
         </div>
       </div>

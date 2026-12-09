@@ -162,7 +162,7 @@ export function DocumentCustomizer({ initial, customUnits = [] }: { initial: Doc
         <Card>
           <CardHeader><CardTitle>Identité visuelle</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
-            <p className="text-muted-foreground">Logo et analyse automatique conservées. Tout est appliqué à l'aperçu et au PDF.</p>
+            <p className="text-muted-foreground">Logo et analyse automatique conservées. Tout est appliqué à l&apos;aperçu et au PDF.</p>
             <Link href="/entreprise/design" className="font-semibold text-primary hover:underline">Autres couleurs et designs →</Link>
           </CardContent>
         </Card>

@@ -4,8 +4,10 @@ import { db } from "@/db";
 import { DOCUMENT_STATUSES, clients, documents, profiles, type DocumentStatus } from "@/db/schema";
 import { computeTotals, formatNumero, meaningfulItems, validateDraft, MAX_LINES } from "@/lib/documents/calc";
 import type { DocumentDraft, DocumentType, LineItem } from "@/lib/documents/types";
-import { themeFor } from "@/lib/brand/settings";
-import { docSettingsOf } from "@/lib/documents/customization";
+import { themeFor, activePalette } from "@/lib/brand/settings";
+import { STYLE_IDS, buildTheme } from "@/lib/brand/styles";
+import type { DocumentStyleId } from "@/lib/brand/types";
+import { docSettingsOf, parseDocumentCustomization, type DocumentCustomization } from "@/lib/documents/customization";
 import { brandOf } from "./profile";
 import { normalizeTogoPhone } from "@/lib/phone";
 import { isUuid } from "./clients";
@@ -25,6 +27,9 @@ export interface DocumentInput {
   items?: unknown;
   discount?: unknown;
   notes?: unknown;
+  /** Modèle choisi dans l'éditeur : appliqué à CE document uniquement. */
+  renderStyle?: unknown;
+  renderPreset?: unknown;
 }
 
 /** Reconstruit un brouillon propre à partir d'une saisie inconnue (jamais de confiance au navigateur). */
@@ -60,6 +65,34 @@ export function parseDocumentInput(input: DocumentInput): DocumentDraft {
   };
 }
 
+const TEMPLATE_TABLE_STYLES = ["simple", "striped", "bordered"] as const;
+const TEMPLATE_FONTS = ["Helvetica", "Times-Roman", "Courier"] as const;
+
+/** Modèle choisi dans l'éditeur : jamais fait confiance au navigateur, liste fermée. */
+function templateStyleOf(raw: unknown): DocumentStyleId | null {
+  return typeof raw === "string" && (STYLE_IDS as string[]).includes(raw) ? (raw as DocumentStyleId) : null;
+}
+
+/** Seules les options de mise en page d'un modèle sont reprises. */
+function templatePresetOf(raw: unknown): Partial<DocumentCustomization> {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const out: Partial<DocumentCustomization> = {};
+  if (typeof r.fontFamily === "string" && (TEMPLATE_FONTS as readonly string[]).includes(r.fontFamily)) {
+    out.fontFamily = r.fontFamily as DocumentCustomization["fontFamily"];
+  }
+  if (typeof r.itemsTable === "string" && (TEMPLATE_TABLE_STYLES as readonly string[]).includes(r.itemsTable)) {
+    out.itemsTable = r.itemsTable as DocumentCustomization["itemsTable"];
+  }
+  if (r.companyPosition === "left" || r.companyPosition === "right") out.companyPosition = r.companyPosition;
+  if (r.clientPosition === "left" || r.clientPosition === "right" || r.clientPosition === "full") {
+    out.clientPosition = r.clientPosition;
+  }
+  if (r.totalsPosition === "left" || r.totalsPosition === "center" || r.totalsPosition === "right") {
+    out.totalsPosition = r.totalsPosition;
+  }
+  return out;
+}
+
 export type SaveResult =
   | { ok: true; id: string; numero: string }
   | { ok: false; error: string; errors?: Record<string, string | undefined> };
@@ -83,6 +116,9 @@ export async function saveDocument(userId: string, input: DocumentInput): Promis
   const items = meaningfulItems(draft.items);
   const totals = computeTotals(items, draft.discount);
   const clientId = isUuid(input.clientId) ? input.clientId : null;
+  const templateStyle = templateStyleOf(input.renderStyle);
+  const templatePreset = templatePresetOf(input.renderPreset);
+  const hasTemplate = templateStyle !== null || Object.keys(templatePreset).length > 0;
 
   return db.transaction(async (tx) => {
     // Le client choisi doit appartenir à l'utilisateur.
@@ -105,10 +141,32 @@ export async function saveDocument(userId: string, input: DocumentInput): Promis
 
     if (input.id !== undefined && input.id !== null && input.id !== "") {
       if (!isUuid(input.id)) return { ok: false as const, error: "Document introuvable." };
+      const [current] = await tx
+        .select({ renderSettings: documents.renderSettings })
+        .from(documents)
+        .where(and(eq(documents.id, input.id), eq(documents.userId, userId)));
+      if (!current) return { ok: false as const, error: "Document introuvable." };
       // Le type et le numéro d'un document existant ne changent jamais.
+      // Un modèle choisi dans l'éditeur s'applique uniquement à ce document.
+      let renderSettings = current.renderSettings;
+      if (hasTemplate) {
+        const [p] = await tx
+          .select({ brand: profiles.brand, documentSettings: profiles.documentSettings })
+          .from(profiles)
+          .where(eq(profiles.userId, userId));
+        if (!p) return { ok: false as const, error: "Profil introuvable." };
+        const brand = brandOf({ brand: p.brand } as typeof profiles.$inferSelect);
+        const base = docSettingsOf(
+          (current.renderSettings as { customization?: unknown } | null)?.customization ?? p.documentSettings,
+        );
+        renderSettings = {
+          customization: { ...base, ...templatePreset },
+          theme: buildTheme(templateStyle ?? themeFor(brand, draft.type).id, activePalette(brand)),
+        };
+      }
       const [row] = await tx
         .update(documents)
-        .set(values)
+        .set(hasTemplate ? { ...values, renderSettings } : values)
         .where(and(eq(documents.id, input.id), eq(documents.userId, userId)))
         .returning({ id: documents.id, numero: documents.numero });
       return row ? { ok: true as const, ...row } : { ok: false as const, error: "Document introuvable." };
@@ -131,9 +189,12 @@ export async function saveDocument(userId: string, input: DocumentInput): Promis
       .update(profiles)
       .set(draft.type === "devis" ? { nextDevisNumber: seq + 1 } : { nextFactureNumber: seq + 1 })
       .where(eq(profiles.userId, userId));
+    const brand = brandOf({ brand: p.brand } as typeof profiles.$inferSelect);
     const renderSettings = {
-      customization: docSettingsOf(p.documentSettings),
-      theme: themeFor(brandOf({ brand: p.brand } as typeof profiles.$inferSelect), draft.type),
+      customization: hasTemplate
+        ? { ...docSettingsOf(p.documentSettings), ...templatePreset }
+        : docSettingsOf(p.documentSettings),
+      theme: templateStyle ? buildTheme(templateStyle, activePalette(brand)) : themeFor(brand, draft.type),
     };
     const [row] = await tx
       .insert(documents)

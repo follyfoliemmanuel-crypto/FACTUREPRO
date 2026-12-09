@@ -10,7 +10,12 @@ export type DocumentStyleId =
   | "cadre"
   | "signature"
   | "minimaliste"
-  | "corporate";
+  | "corporate"
+  | "boutique"
+  | "atelier"
+  | "artisan"
+  | "btp"
+  | "tech";
 export type BrandMode = "auto" | "custom";
 export type BackgroundKind = "transparent" | "white" | "solid" | "none";
 
@@ -86,7 +91,7 @@ export interface DocumentTheme {
   description: string;
   palette: BrandPalette;
   fonts: { heading: string; headingBold: string; body: string; bodyBold: string };
-  header: "structured" | "band" | "minimal" | "split" | "stamp";
+  header: "structured" | "band" | "minimal" | "split" | "stamp" | "masthead" | "duo" | "blueprint";
   title: { color: string; size: number; letterSpacing: number; uppercase: boolean };
   accentBar: { color: string; height: number } | null;
   table: {

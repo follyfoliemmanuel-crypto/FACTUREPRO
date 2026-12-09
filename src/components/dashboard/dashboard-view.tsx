@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Circle, FilePlus2, FileText, ImagePlus, Palette, Receipt, Store } from "lucide-react";
+import { ArrowRight, CheckCircle2, Circle, FilePlus2, FileText, HelpCircle, ImagePlus, LayoutTemplate, Palette, Receipt, Store } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useWorkspace } from "@/lib/workspace/workspace-context";
@@ -85,16 +85,16 @@ export function DashboardView({ stats }: { stats: DashboardStats }) {
         </CardContent>
       </Card>
 
-      <section aria-labelledby="stats-title" className="space-y-3">
+      <section aria-labelledby="stats-title" data-guide="dashboard-stats" className="space-y-3">
         <h2 id="stats-title" className="font-display text-lg font-bold">
           Activité
         </h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
-            { label: "Factures payées", value: formatFCFA(stats.paidAmount), tone: "success" as const },
-            { label: "Reste à encaisser", value: formatFCFA(stats.unpaidAmount), tone: "warning" as const },
-            { label: "Devis (total)", value: String(stats.devisTotal), tone: "default" as const },
-            { label: "Factures (total)", value: String(stats.facturesTotal), tone: "default" as const },
+            { label: "Chiffre d'affaires", value: formatFCFA(stats.paidAmount + stats.unpaidAmount) },
+            { label: "Montant encaissé", value: formatFCFA(stats.paidAmount) },
+            { label: "Reste à recevoir", value: formatFCFA(stats.unpaidAmount) },
+            { label: "Devis / Factures", value: `${stats.devisTotal} / ${stats.facturesTotal} (${stats.facturesPayees} payées)` },
           ].map((t) => (
             <div key={t.label} className="rounded-xl border border-border/70 bg-card p-4 shadow-card">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t.label}</p>
@@ -104,15 +104,25 @@ export function DashboardView({ stats }: { stats: DashboardStats }) {
         </div>
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Link href="/documents" className="group flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary/40">
           <FileText className="size-5 text-primary" />
           <span className="flex-1 text-sm font-semibold">Historique des documents</span>
           <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
         </Link>
+        <Link href="/modeles" className="group flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary/40">
+          <LayoutTemplate className="size-5 text-primary" />
+          <span className="flex-1 text-sm font-semibold">Modèles de documents</span>
+          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        </Link>
         <Link href="/entreprise" className="group flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary/40">
           <Store className="size-5 text-primary" />
-          <span className="flex-1 text-sm font-semibold">Informations de l&apos;entreprise</span>
+          <span className="flex-1 text-sm font-semibold">Mon entreprise</span>
+          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        </Link>
+        <Link href="/aide" className="group flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary/40">
+          <HelpCircle className="size-5 text-primary" />
+          <span className="flex-1 text-sm font-semibold">Tutoriel &amp; aide</span>
           <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
         </Link>
       </div>

@@ -10,6 +10,7 @@ import {
   HelpCircle,
   Home,
   LayoutDashboard,
+  LayoutTemplate,
   Menu,
   Palette,
   LogOut,
@@ -37,6 +38,7 @@ const NAV = [
   { href: "/rapports", label: "Rapports", short: "Rapports", icon: BarChart3 },
   { href: "/entreprise", label: "Mon entreprise", short: "Entreprise", icon: Store, exact: true },
   { href: "/entreprise/design", label: "Design des documents", short: "Design", icon: Palette },
+  { href: "/modeles", label: "Modèles de documents", short: "Modèles", icon: LayoutTemplate },
   { href: "/entreprise/personnalisation", label: "Personnaliser mes documents", short: "Perso", icon: FileText },
   { href: "/abonnement", label: "Abonnement", short: "Abonnement", icon: CreditCard },
   { href: "/parametres", label: "Paramètres", short: "Paramètres", icon: Settings },
@@ -122,7 +124,17 @@ export function AppShell({
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                data-guide={item.href === "/tableau-de-bord" ? "nav-dashboard" : undefined}
+                data-guide={
+                  item.href === "/tableau-de-bord"
+                    ? "nav-dashboard"
+                    : item.href === "/documents"
+                      ? "nav-documents"
+                      : item.href === "/clients"
+                        ? "nav-clients"
+                        : item.href === "/abonnement"
+                          ? "nav-subscription"
+                          : undefined
+                }
                 className={cn(
                   "flex h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
                   active ? "bg-primary/[0.08] text-primary" : "text-foreground/70 hover:bg-secondary/70 hover:text-foreground",
@@ -256,7 +268,17 @@ export function AppShell({
                 key={`${item.href}-${i}`}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                data-guide={item.href === "/tableau-de-bord" ? "nav-dashboard" : undefined}
+                data-guide={
+                  item.href === "/tableau-de-bord"
+                    ? "nav-dashboard"
+                    : item.href === "/documents"
+                      ? "nav-documents"
+                      : item.href === "/clients"
+                        ? "nav-clients"
+                        : item.href === "/abonnement"
+                          ? "nav-subscription"
+                          : undefined
+                }
                 className={cn(
                   "flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-semibold",
                   active ? "text-primary" : "text-muted-foreground",

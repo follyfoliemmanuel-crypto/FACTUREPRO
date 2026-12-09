@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Download, Eye, EyeOff, Loader2, MessageCircle, Save, Share2 } from "lucide-react";
+import { AlertCircle, Download, Eye, EyeOff, LayoutTemplate, Loader2, MessageCircle, Save, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Segmented } from "@/components/ui/field";
@@ -15,6 +15,9 @@ import { WhatsAppDialog } from "./whatsapp-dialog";
 import { PdfCanvas } from "@/pdf/pdf-canvas";
 import { usePdfBlob } from "@/pdf/use-pdf-blob";
 import type { DocumentPdfProps } from "@/pdf/document-pdf";
+import { activePalette, buildTheme } from "@/lib/brand";
+import type { DocumentTemplateItem } from "@/lib/brand/templates";
+import { TemplateLibrary } from "@/components/brand/template-library";
 import { themeFor } from "@/lib/brand/settings";
 import type { DocumentTheme } from "@/lib/brand/types";
 import type { DocumentCustomization } from "@/lib/documents/customization";
@@ -152,9 +155,27 @@ export function DocumentEditor({
   }, [showErrors, allErrors, lines, discount]);
 
   const isValid = Object.values(allErrors).every((v) => !v);
-  const renderSnapshot = existing?.renderSettings ?? null;
+  const [overrideRender, setOverrideRender] = React.useState<{
+    customization?: DocumentCustomization;
+    theme?: DocumentTheme;
+    styleId?: DocumentTemplateItem["styleId"];
+    preset?: DocumentTemplateItem["preset"];
+  } | null>(null);
+  const [templatesOpen, setTemplatesOpen] = React.useState(false);
+  const renderSnapshot = overrideRender ?? existing?.renderSettings ?? null;
   const activeCustomization = renderSnapshot?.customization ?? documentSettings;
   const theme = React.useMemo(() => renderSnapshot?.theme ?? themeFor(brand, type), [renderSnapshot, brand, type]);
+
+  const applyTemplateToDoc = React.useCallback(
+    (tpl: DocumentTemplateItem) => {
+      const palette = activePalette(brand);
+      const nextTheme = buildTheme(tpl.styleId, palette);
+      const nextCustomization = tpl.preset ? { ...activeCustomization, ...tpl.preset } : activeCustomization;
+      setOverrideRender({ theme: nextTheme, customization: nextCustomization, styleId: tpl.styleId, preset: tpl.preset });
+      setTemplatesOpen(false);
+    },
+    [brand, activeCustomization],
+  );
 
   // --- Aperçu PDF (même fichier que le téléchargement)
   const pdfProps: DocumentPdfProps | null = React.useMemo(() => {
@@ -237,6 +258,8 @@ export function DocumentEditor({
         items: meaningfulItems(items),
         discount: Number.isNaN(discount) ? 0 : discount,
         notes,
+        renderStyle: overrideRender?.styleId,
+        renderPreset: overrideRender?.preset,
       });
       if (!res.ok) {
         toast({ kind: "error", title: "Non enregistré", description: res.error });
@@ -503,11 +526,20 @@ export function DocumentEditor({
         {/* APERÇU — ordinateur */}
         <aside className="hidden lg:block" aria-label="Aperçu du document">
           <div className="sticky top-6 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-semibold">Aperçu PDF</p>
-              <Link href="/entreprise/design" className="text-sm font-semibold text-primary hover:underline">
-                Style : {theme.name}
-              </Link>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setTemplatesOpen(true)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                >
+                  <LayoutTemplate className="size-3.5" /> Changer de modèle
+                </button>
+                <Link href="/entreprise/design" className="text-xs font-semibold text-muted-foreground hover:text-primary hover:underline">
+                  Style : {theme.name}
+                </Link>
+              </div>
             </div>
             <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl">{preview}</div>
           </div>
@@ -558,6 +590,34 @@ export function DocumentEditor({
         onShare={share}
         busy={busy}
       />
+
+      {templatesOpen && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Modèles de documents"
+          onClick={() => setTemplatesOpen(false)}
+        >
+          <div
+            className="flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b bg-card px-5 py-3.5">
+              <div>
+                <h2 className="font-display text-lg font-bold">Modèles de documents</h2>
+                <p className="text-xs text-muted-foreground">Vos lignes, prix et client sont conservés lors du changement de modèle.</p>
+              </div>
+              <button type="button" onClick={() => setTemplatesOpen(false)} className="rounded-lg p-1.5 hover:bg-secondary" aria-label="Fermer">
+                <X className="size-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+              <TemplateLibrary initialType={type} onSelectTemplate={applyTemplateToDoc} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

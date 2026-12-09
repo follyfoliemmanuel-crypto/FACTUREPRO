@@ -91,6 +91,27 @@ function makeStyles(t: DocumentTheme, c?: DocumentCustomization) {
       paddingHorizontal: 12,
       alignItems: "flex-end",
     },
+    masthead: { alignItems: "center", marginBottom: 2 },
+    duoRow: { flexDirection: "row", gap: 10, marginBottom: 8 },
+    duoCompany: {
+      flex: 1,
+      minWidth: 0,
+      backgroundColor: p.primaryFill,
+      borderRadius: 6,
+      padding: 12,
+    },
+    duoTitle: {
+      width: "38%",
+      flexShrink: 1,
+      minWidth: 0,
+      borderWidth: 1,
+      borderColor: p.boxBorder,
+      borderRadius: 6,
+      padding: 12,
+      alignItems: "flex-end",
+    },
+    duoLogoBox: { alignSelf: "flex-start", backgroundColor: p.background, borderRadius: 4, padding: 4, marginBottom: 8 },
+    blueprint: { borderWidth: 1.25, borderColor: p.primaryText, padding: 12, marginBottom: 2 },
     hairline: { height: 0.5, backgroundColor: t.table.headerBorder, marginVertical: 14 },
     // --- Encadrés
     boxes: { flexDirection: "row", marginTop: t.sectionGap, marginBottom: t.sectionGap },
@@ -385,6 +406,98 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
               {showDocumentInfo && <PdfMeta s={s} effectiveTheme={effectiveTheme} draft={draft} color={p.textMuted} align={customization?.documentInfoPosition === "left" ? "left" : "center"} />}
             </View>
           </View>
+          </>
+        )}
+
+        {/* EN-TÊTE — variantes structurées originales */}
+        {effectiveTheme.header === "masthead" && (
+          <>
+            <View style={s.masthead}>
+              {showLogo && company.logoUrl && (
+                <View style={{ marginBottom: 8 }}>
+                  <PdfLogo s={s} logoUrl={showLogo ? company.logoUrl : null} logoSize={logoSize} />
+                </View>
+              )}
+              <Text style={{ fontFamily: effectiveTheme.fonts.headingBold, fontSize: 18, color: p.text, textAlign: "center", maxWidth: "100%" }}>
+                {showCompany ? companyName : ""}
+              </Text>
+              {showCompany && contactParts.length > 0 && (
+                <Text style={[s.contact, { color: p.textMuted, textAlign: "center", maxWidth: "100%" }]}>
+                  {contactParts.join("   ·   ")}
+                </Text>
+              )}
+            </View>
+            {showCompany && company.slogan ? (
+              <Text style={[s.slogan, { color: p.textMuted, textAlign: "center", maxWidth: "100%" }]}>{company.slogan}</Text>
+            ) : null}
+            <View style={s.hairline} />
+            <View style={{ alignItems: "center", marginBottom: 6 }}>
+              <Text style={s.title}>{titleText}</Text>
+              {showDocumentInfo && <PdfMeta s={s} effectiveTheme={effectiveTheme} draft={draft} color={p.textMuted} align="center" />}
+            </View>
+            {effectiveTheme.accentBar && <View style={s.accentBar} />}
+          </>
+        )}
+
+        {effectiveTheme.header === "duo" && (
+          <>
+            <View style={[s.duoRow, { flexDirection: customization?.companyPosition === "right" ? "row-reverse" : "row" }]}>
+              <View style={s.duoCompany}>
+                {showLogo && company.logoUrl && (
+                  <View style={s.duoLogoBox}>
+                    <Image src={company.logoUrl} style={{ maxWidth: logoSize * 0.7, maxHeight: logoSize * 0.48, objectFit: "contain" }} />
+                  </View>
+                )}
+                <Text style={[s.companyName, { color: p.onPrimary }]}>{showCompany ? companyName : ""}</Text>
+                {showCompany
+                  ? contactParts.map((c) => (
+                      <Text key={c} style={[s.contact, { color: p.onPrimary }]}>
+                        {c}
+                      </Text>
+                    ))
+                  : null}
+              </View>
+              <View style={s.duoTitle}>
+                <Text style={s.title}>{titleText}</Text>
+                {showDocumentInfo && <PdfMeta s={s} effectiveTheme={effectiveTheme} draft={draft} color={p.textMuted} align="right" />}
+              </View>
+            </View>
+            {showCompany && company.slogan ? (
+              <Text style={[s.slogan, { color: p.textMuted, maxWidth: "100%" }]}>{company.slogan}</Text>
+            ) : null}
+            {effectiveTheme.accentBar && <View style={s.accentBar} />}
+          </>
+        )}
+
+        {effectiveTheme.header === "blueprint" && (
+          <>
+            <View style={s.blueprint}>
+              <View style={[s.headerRow, { flexDirection: customization?.companyPosition === "right" ? "row-reverse" : "row", marginBottom: 0 }]}>
+                <View style={s.companyBlock}>
+                  {showLogo && company.logoUrl && (
+                    <View style={logoMargin}>
+                      <PdfLogo s={s} logoUrl={showLogo ? company.logoUrl : null} logoSize={logoSize} />
+                    </View>
+                  )}
+                  <View style={s.companyTextWrap}>
+                    <Text style={[s.companyName, { color: p.text }]}>{showCompany ? companyName : ""}</Text>
+                    {showCompany && company.slogan ? <Text style={[s.slogan, { color: p.textMuted }]}>{company.slogan}</Text> : null}
+                    {showCompany
+                      ? contactParts.map((c) => (
+                          <Text key={c} style={[s.contact, { color: p.textMuted }]}>
+                            {c}
+                          </Text>
+                        ))
+                      : null}
+                  </View>
+                </View>
+                <View style={[s.titleBlock, { alignItems: customization?.documentInfoPosition === "left" ? "flex-start" : "flex-end" }]}>
+                  <Text style={s.title}>{titleText}</Text>
+                  {showDocumentInfo && <PdfMeta s={s} effectiveTheme={effectiveTheme} draft={draft} color={p.textMuted} align={customization?.documentInfoPosition === "left" ? "left" : "right"} />}
+                </View>
+              </View>
+            </View>
+            {effectiveTheme.accentBar && <View style={s.accentBar} />}
           </>
         )}
 

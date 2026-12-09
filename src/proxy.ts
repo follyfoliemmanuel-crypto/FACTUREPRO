@@ -22,6 +22,7 @@ export const config = {
     "/documents/:path*",
     "/clients/:path*",
     "/entreprise/:path*",
+    "/modeles/:path*",
     "/abonnement/:path*",
     "/activation/:path*",
     "/parametres/:path*",
