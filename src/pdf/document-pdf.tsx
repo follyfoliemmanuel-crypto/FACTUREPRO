@@ -63,17 +63,19 @@ function makeStyles(t: DocumentTheme, c?: DocumentCustomization) {
     companyBlock: { flexDirection: "row", alignItems: "center", flex: 1, maxWidth: "62%", minWidth: 0, paddingRight: 10 },
     companyTextWrap: { flex: 1, minWidth: 0 },
     logo: { maxWidth: 90, maxHeight: 64, objectFit: "contain" },
-    companyName: { fontFamily: t.fonts.headingBold, fontSize: 14, lineHeight: 1.2 },
-    slogan: { fontSize: 8.5, marginTop: 2, flexShrink: 1, minWidth: 0, maxWidth: "100%" },
-    contact: { fontSize: 8.5, marginTop: 1, flexShrink: 1, minWidth: 0, maxWidth: "100%" },
+    companyName: { fontFamily: t.fonts.headingBold, fontSize: 14, lineHeight: 1.3, marginBottom: 2 },
+    slogan: { fontSize: 8.5, lineHeight: 1.35, marginTop: 2, flexShrink: 1, minWidth: 0, maxWidth: "100%" },
+    contact: { fontSize: 8.5, lineHeight: 1.35, marginTop: 2, flexShrink: 1, minWidth: 0, maxWidth: "100%" },
     titleBlock: { alignItems: "flex-end", maxWidth: "38%", flexShrink: 1 },
     title: {
       fontFamily: t.fonts.heading,
       fontSize: c?.titleSize ?? t.title.size,
+      lineHeight: 1.25,
+      marginBottom: 6,
       letterSpacing: t.title.letterSpacing,
       color: t.title.color,
     },
-    metaLine: { fontSize: 9, marginTop: 2 },
+    metaLine: { fontSize: 9, lineHeight: 1.35, marginTop: 2 },
     draftTag: { fontSize: 8, marginTop: 4, paddingVertical: 2, paddingHorizontal: 6, borderWidth: 0.75, borderRadius: 3 },
     minimalHeader: { alignItems: "center", marginBottom: 8 },
     splitBox: {
@@ -219,7 +221,7 @@ function PdfMeta({
   align?: "right" | "center" | "left";
 }) {
   return (
-    <View style={{ alignItems: align === "right" ? "flex-end" : align === "center" ? "center" : "flex-start" }}>
+    <View style={{ marginTop: 4, alignItems: align === "right" ? "flex-end" : align === "center" ? "center" : "flex-start" }}>
       {draft.numero ? (
         <Text style={[s.metaLine, { color, fontFamily: effectiveTheme.fonts.bodyBold }]}>N° {draft.numero}</Text>
       ) : (
