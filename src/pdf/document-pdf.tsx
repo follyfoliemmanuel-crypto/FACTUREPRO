@@ -122,14 +122,13 @@ function makeStyles(t: DocumentTheme, c?: DocumentCustomization) {
     // --- Encadrés
     boxes: { flexDirection: "row", marginTop: t.sectionGap, marginBottom: t.sectionGap },
     box: {
-      flex: 1,
       padding: 10,
       borderRadius: t.box.radius,
       borderWidth: t.box.borderWidth,
       borderColor: t.box.border,
       backgroundColor: t.box.bg ?? p.background,
     },
-    boxLabel: { fontFamily: t.fonts.bodyBold, fontSize: 7.5, letterSpacing: 0.8, color: t.box.labelColor, marginBottom: 4 },
+    boxLabel: { fontFamily: t.fonts.bodyBold, fontSize: 7.5, lineHeight: 1.3, letterSpacing: 0.8, color: t.box.labelColor, marginBottom: 6 },
     boxStrong: { fontFamily: t.fonts.bodyBold, fontSize: 11 },
     // --- Tableau
     thead: {
@@ -517,7 +516,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
               { justifyContent: customization?.clientPosition === "right" ? "flex-end" : "flex-start" },
             ]}
           >
-            <View style={[s.box, customization?.clientPosition === "full" || !customization ? { flex: 1 } : { flex: 0, width: "58%" }]}>
+            <View style={[s.box, customization?.clientPosition === "full" || !customization ? { flex: 1 } : { width: "58%" }]}>
               <Text style={s.boxLabel}>{customization?.clientLabel?.trim() || (draft.type === "devis" ? "Devis établi pour" : "Facturé à")}</Text>
               <Text style={s.boxStrong}>{draft.client.name.trim() || "—"}</Text>
               {draft.client.phone ? <Text style={{ color: p.textMuted }}>{displayPhone(draft.client.phone)}</Text> : null}
@@ -634,7 +633,14 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
             },
           ]}
         >
-          <View style={[s.words, { flex: customization?.totalsPosition === "center" ? 0 : 1, maxWidth: customization?.totalsPosition === "center" ? "45%" : undefined }]}>
+          <View
+            style={[
+              s.words,
+              customization?.totalsPosition === "center"
+                ? { flexGrow: 0, flexShrink: 1, flexBasis: "auto", maxWidth: "45%" }
+                : { flex: 1 },
+            ]}
+          >
             <Text>
               {draft.type === "devis" ? "Arrêté le présent devis" : "Arrêtée la présente facture"} à la somme de :
             </Text>
@@ -668,7 +674,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
           if (sectionId === "paymentMobile") {
             if (!(company.floozNumber || company.tmoneyNumber)) return null;
             return (
-              <View key={sectionId} style={[s.section, s.box, { flex: 0 }]} wrap={false}>
+              <View key={sectionId} style={[s.section, s.box]} wrap={false}>
                 <Text style={s.boxLabel}>Paiement mobile</Text>
                 <View style={s.row}>
                   {company.floozNumber ? (
@@ -690,7 +696,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
           if (sectionId === "notes") {
             if (!draft.notes.trim() && !customization?.note?.trim()) return null;
             return (
-              <View key={sectionId} style={[s.section, s.box, { flex: 0 }]}>
+              <View key={sectionId} style={[s.section, s.box]}>
                 <Text style={s.boxLabel}>Notes</Text>
                 {draft.notes.trim() ? <Text>{draft.notes.trim()}</Text> : null}
                 {customization?.note?.trim() ? <Text style={{ marginTop: draft.notes.trim() ? 4 : 0 }}>{customization.note.trim()}</Text> : null}
@@ -702,7 +708,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
             const showPaymentTerms = customization?.blocks.paymentTerms ?? Boolean(paymentTerms);
             if (!showPaymentTerms || !paymentTerms) return null;
             return (
-              <View key={sectionId} style={[s.section, s.box, { flex: 0 }]}>
+              <View key={sectionId} style={[s.section, s.box]}>
                 <Text style={s.boxLabel}>Conditions de paiement</Text>
                 <Text>{paymentTerms}</Text>
               </View>
@@ -733,7 +739,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
             const fields = (customization?.customFields ?? []).filter((f) => f.label || f.value);
             if (!fields.length) return null;
             return (
-              <View key={sectionId} style={[s.section, s.box, { flex: 0 }]}>
+              <View key={sectionId} style={[s.section, s.box]}>
                 <Text style={s.boxLabel}>Informations complémentaires</Text>
                 {fields.map((field) => (
                   <Text key={field.id}>
