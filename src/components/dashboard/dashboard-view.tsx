@@ -7,6 +7,11 @@ import { useWorkspace } from "@/lib/workspace/workspace-context";
 import { cn } from "@/lib/utils";
 import { formatFCFA } from "@/lib/format";
 
+import { Badge } from "@/components/ui/badge";
+import { formatDate } from "@/lib/dates";
+import { STATUS_LABEL, type DocumentStatus } from "@/lib/documents/status";
+import type { DocumentType } from "@/lib/documents/types";
+
 export interface DashboardStats {
   devisTotal: number;
   devisEnvoyes: number;
@@ -17,7 +22,17 @@ export interface DashboardStats {
   unpaidAmount: number;
 }
 
-export function DashboardView({ stats }: { stats: DashboardStats }) {
+export interface RecentDocumentSummary {
+  id: string;
+  type: DocumentType;
+  numero: string;
+  status: DocumentStatus;
+  clientName: string;
+  total: number;
+  issueDate: string;
+}
+
+export function DashboardView({ stats, recent = [] }: { stats: DashboardStats; recent?: RecentDocumentSummary[] }) {
   const { company, brand } = useWorkspace();
   const steps = [
     { done: !!company.name.trim(), label: "Nom de l'entreprise", href: "/entreprise" },
@@ -94,7 +109,10 @@ export function DashboardView({ stats }: { stats: DashboardStats }) {
             { label: "Chiffre d'affaires", value: formatFCFA(stats.paidAmount + stats.unpaidAmount) },
             { label: "Montant encaissé", value: formatFCFA(stats.paidAmount) },
             { label: "Reste à recevoir", value: formatFCFA(stats.unpaidAmount) },
-            { label: "Devis / Factures", value: `${stats.devisTotal} / ${stats.facturesTotal} (${stats.facturesPayees} payées)` },
+            {
+              label: "Factures & devis",
+              value: `${stats.facturesTotal} fact. (${Math.max(0, stats.facturesTotal - stats.facturesPayees)} impayée${stats.facturesTotal - stats.facturesPayees > 1 ? "s" : ""}) · ${stats.devisTotal} devis`,
+            },
           ].map((t) => (
             <div key={t.label} className="rounded-xl border border-border/70 bg-card p-4 shadow-card">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t.label}</p>
@@ -126,6 +144,44 @@ export function DashboardView({ stats }: { stats: DashboardStats }) {
           <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
         </Link>
       </div>
+
+      {recent.length > 0 && (
+        <Card className="border-border/70 shadow-card">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <div>
+              <CardTitle className="text-base">Activités récentes</CardTitle>
+              <CardDescription>Vos 5 derniers devis et factures.</CardDescription>
+            </div>
+            <Link href="/documents" className="text-xs font-semibold text-primary hover:underline">
+              Tout voir
+            </Link>
+          </CardHeader>
+          <CardContent className="divide-y p-0">
+            {recent.map((doc) => (
+              <Link
+                key={doc.id}
+                href={`/documents/${doc.id}`}
+                className="flex items-center justify-between gap-3 px-5 py-3 text-sm transition-colors hover:bg-secondary/40"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">
+                    {doc.numero} · {doc.clientName}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {doc.type === "devis" ? "Devis" : "Facture"} · {formatDate(doc.issueDate)}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <Badge variant={doc.status === "paye" || doc.status === "accepte" ? "success" : doc.status === "annule" || doc.status === "refuse" ? "destructive" : "neutral"}>
+                    {STATUS_LABEL[doc.status] ?? doc.status}
+                  </Badge>
+                  <span className="tabular font-display font-bold">{formatFCFA(doc.total)}</span>
+                </div>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

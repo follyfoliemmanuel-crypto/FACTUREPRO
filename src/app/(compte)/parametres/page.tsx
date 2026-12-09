@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import { KeyRound, ShieldCheck, UserRound } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, KeyRound, ShieldCheck, UserRound } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NameForm, PasswordForm, RevokeOtherSessionsButton } from "@/components/settings/settings-forms";
@@ -32,7 +35,25 @@ export default async function SettingsPage() {
             <p className="text-xs font-semibold text-muted-foreground">Adresse e-mail</p>
             <p className="mt-1 text-sm font-medium">{user.email}</p>
             <p className="text-xs text-muted-foreground">L&apos;adresse e-mail ne peut pas être modifiée ici.</p>
-          </div>
+            <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <BookOpen className="size-4 text-primary" /> Tutoriel interactif
+          </CardTitle>
+          <CardDescription>
+            Besoin de revoir comment configurer votre entreprise, créer un devis ou envoyer sur WhatsApp ?
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            Recommencer le tutoriel ne modifie ni vos documents ni vos paramètres.
+          </p>
+          <Link href="/aide" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            Recommencer le tutoriel
+          </Link>
+        </CardContent>
+      </Card>
+    </div>
           <NameForm initialName={user.name} />
         </CardContent>
       </Card>
@@ -63,7 +84,25 @@ export default async function SettingsPage() {
           <SessionsPanel sessions={sessions} currentId={user.sessionId} />
           <div className="flex flex-wrap items-center gap-2 border-t pt-4">
             <RevokeOtherSessionsButton count={otherSessions} />
-          </div>
+            <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <BookOpen className="size-4 text-primary" /> Tutoriel interactif
+          </CardTitle>
+          <CardDescription>
+            Besoin de revoir comment configurer votre entreprise, créer un devis ou envoyer sur WhatsApp ?
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            Recommencer le tutoriel ne modifie ni vos documents ni vos paramètres.
+          </p>
+          <Link href="/aide" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            Recommencer le tutoriel
+          </Link>
+        </CardContent>
+      </Card>
+    </div>
         </CardContent>
       </Card>
 
@@ -86,6 +125,24 @@ export default async function SettingsPage() {
             </span>
             {profile.role === "admin" && <span className="ml-2 text-xs text-muted-foreground">(compte administrateur)</span>}
           </p>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <BookOpen className="size-4 text-primary" /> Tutoriel interactif
+          </CardTitle>
+          <CardDescription>
+            Besoin de revoir comment configurer votre entreprise, créer un devis ou envoyer sur WhatsApp ?
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            Recommencer le tutoriel ne modifie ni vos documents ni vos paramètres.
+          </p>
+          <Link href="/aide" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            Recommencer le tutoriel
+          </Link>
         </CardContent>
       </Card>
     </div>
