@@ -434,6 +434,10 @@ function GuideOverlay() {
 
     const reveal = (shouldScroll: boolean) => {
       if (disposed) return;
+      // Les cibles `nav-*` vivent souvent dans le tiroir mobile : l'ouvrir avant la recherche.
+      if (names.some((name) => name.startsWith("nav-"))) {
+        window.dispatchEvent(new CustomEvent("fp:open-guide-menu"));
+      }
       const el = findVisible();
       if (!el) {
         setRect(null);
