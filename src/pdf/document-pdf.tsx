@@ -82,6 +82,8 @@ function makeStyles(t: DocumentTheme, c?: DocumentCustomization) {
       paddingVertical: 10,
       paddingHorizontal: 14,
       alignItems: "flex-end",
+      maxWidth: "38%",
+      flexShrink: 1,
     },
     stampBox: {
       borderWidth: 1.5,
@@ -90,6 +92,8 @@ function makeStyles(t: DocumentTheme, c?: DocumentCustomization) {
       paddingVertical: 8,
       paddingHorizontal: 12,
       alignItems: "flex-end",
+      maxWidth: "38%",
+      flexShrink: 1,
     },
     masthead: { alignItems: "center", marginBottom: 2 },
     duoRow: { flexDirection: "row", gap: 10, marginBottom: 8 },
@@ -134,10 +138,11 @@ function makeStyles(t: DocumentTheme, c?: DocumentCustomization) {
       borderColor: t.table.headerBorder,
       borderRadius: t.header === "band" ? 4 : 0,
     },
-    th: { fontFamily: t.fonts.bodyBold, fontSize: 8, color: t.table.headerText, paddingVertical: 7, paddingHorizontal: 6, letterSpacing: 0.5 },
-    tr: { flexDirection: "row", borderBottomWidth: t.table.borderWidth || 0.5, borderColor: t.table.rowBorder },
-    td: { paddingVertical: 6, paddingHorizontal: 6, minHeight: 12 },
-    cDesc: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+    th: { fontFamily: t.fonts.bodyBold, fontSize: 8, color: t.table.headerText, letterSpacing: 0.4 },
+    tr: { flexDirection: "row", alignItems: "flex-start", borderBottomWidth: t.table.borderWidth || 0.5, borderColor: t.table.rowBorder },
+    tdCell: { paddingVertical: 6, paddingHorizontal: 5, minHeight: 14 },
+    thCell: { paddingVertical: 7, paddingHorizontal: 5 },
+    cDesc: { flex: 1, minWidth: 0 },
     cQty: { width: 52, textAlign: "right" },
     cPrice: { width: 82, textAlign: "right" },
     cTotal: { width: 90, textAlign: "right" },
@@ -245,7 +250,8 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
   const showDocumentInfo = customization ? customization.showDocumentInfo && customization.blocks.documentInfo : true;
   const logoSize = customization?.logoSize ?? 90;
   const logoPosition = customization?.logoPosition ?? "left";
-  const logoMargin = logoPosition === "right" ? { marginLeft: "auto" } : logoPosition === "center" ? { marginLeft: "auto", marginRight: "auto" } : { marginRight: 12 };
+  const logoMargin = logoPosition === "right" ? { marginLeft: 10 } : { marginRight: 10 };
+  const companyFlexDir = logoPosition === "right" ? ("row-reverse" as const) : ("row" as const);
   const blocks = customization?.blocks;
   const showReference = blocks?.reference ?? false;
   const showDescription = blocks?.description ?? true;
@@ -258,9 +264,9 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
   const showItems = blocks?.items ?? true;
   const dynamicPageFooter = !company.slogan?.trim() || company.slogan.trim().length <= 120;
   const visibleColumnCount = [showReference, showDescription, showDetails, showQuantity, showUnit, showUnitPrice, showLineDiscount, showLineTotal].filter(Boolean).length;
-  const tableScale = visibleColumnCount > 7 ? 0.52 : visibleColumnCount > 5 ? 0.72 : 1;
-  const tableMinWidth = visibleColumnCount > 7 ? 26 : 32;
-  const w = (n: number) => Math.max(tableMinWidth, Math.round(n * tableScale));
+  const tableScale = visibleColumnCount > 7 ? 0.72 : visibleColumnCount > 5 ? 0.85 : 1;
+  const tableFontSize = visibleColumnCount > 6 ? 8 : Math.min(customization?.bodyFontSize ?? 9.5, 9.5);
+  const w = (n: number, min = 36) => Math.max(min, Math.round(n * tableScale));
   const showSubtotal = blocks?.subtotal ?? true;
   const showDiscounts = blocks?.discounts ?? true;
   const showTotal = blocks?.total ?? true;
@@ -274,7 +280,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
         {effectiveTheme.header === "band" && (
           <>
             <View style={[s.band, { flexDirection: customization?.companyPosition === "right" ? "row-reverse" : "row" }]}>
-              <View style={s.companyBlock}>
+              <View style={[s.companyBlock, { flexDirection: companyFlexDir }]}>
                 {showLogo && company.logoUrl && (
                   <View style={[s.bandLogoBox, logoMargin]}>
                     <Image src={company.logoUrl} style={{ maxWidth: logoSize * 0.78, maxHeight: logoSize * 0.54, objectFit: "contain" }} />
@@ -298,7 +304,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
         {effectiveTheme.header === "structured" && (
           <>
             <View style={[s.headerRow, { flexDirection: customization?.companyPosition === "right" ? "row-reverse" : "row" }]}>
-              <View style={s.companyBlock}>
+              <View style={[s.companyBlock, { flexDirection: companyFlexDir }]}>
                 {showLogo && company.logoUrl && (
                   <View style={logoMargin}>
                     <PdfLogo s={s} logoUrl={showLogo ? company.logoUrl : null} logoSize={logoSize} />
@@ -330,7 +336,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
         {effectiveTheme.header === "split" && (
           <>
             <View style={[s.headerRow, { flexDirection: customization?.companyPosition === "right" ? "row-reverse" : "row" }]}>
-              <View style={s.companyBlock}>
+              <View style={[s.companyBlock, { flexDirection: companyFlexDir }]}>
                 {showLogo && company.logoUrl && (
                   <View style={logoMargin}>
                     <PdfLogo s={s} logoUrl={showLogo ? company.logoUrl : null} logoSize={logoSize} />
@@ -358,7 +364,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
         {effectiveTheme.header === "stamp" && (
           <>
             <View style={[s.headerRow, { flexDirection: customization?.companyPosition === "right" ? "row-reverse" : "row" }]}>
-              <View style={s.companyBlock}>
+              <View style={[s.companyBlock, { flexDirection: companyFlexDir }]}>
                 {showLogo && company.logoUrl && (
                   <View style={logoMargin}>
                     <PdfLogo s={s} logoUrl={showLogo ? company.logoUrl : null} logoSize={logoSize} />
@@ -473,7 +479,7 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
           <>
             <View style={s.blueprint}>
               <View style={[s.headerRow, { flexDirection: customization?.companyPosition === "right" ? "row-reverse" : "row", marginBottom: 0 }]}>
-                <View style={s.companyBlock}>
+                <View style={[s.companyBlock, { flexDirection: companyFlexDir }]}>
                   {showLogo && company.logoUrl && (
                     <View style={logoMargin}>
                       <PdfLogo s={s} logoUrl={showLogo ? company.logoUrl : null} logoSize={logoSize} />
@@ -522,16 +528,46 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
         {showItems && (
           <>
             <View style={s.thead}>
-              {showReference && <Text style={[s.th, { width: w(56) }]}>Référence</Text>}
-              {(showDescription || (!showDetails && !showDescription)) && (
-                <Text style={[s.th, s.cDesc]}>{customization?.itemsLabel?.trim() || "Désignation"}</Text>
+              {showReference && (
+                <View style={[s.thCell, { width: w(54, 42), flexShrink: 0 }]}>
+                  <Text style={s.th}>Réf.</Text>
+                </View>
               )}
-              {showDetails && <Text style={[s.th, s.cDesc]}>Description</Text>}
-              {showQuantity && <Text style={[s.th, { width: w(46), textAlign: "right" }]}>Qté</Text>}
-              {showUnit && <Text style={[s.th, { width: w(44) }]}>Unité</Text>}
-              {showUnitPrice && <Text style={[s.th, { width: w(68), textAlign: "right" }]}>Prix unit.</Text>}
-              {showLineDiscount && <Text style={[s.th, { width: w(56), textAlign: "right" }]}>Remise</Text>}
-              {showLineTotal && <Text style={[s.th, { width: w(76), textAlign: "right" }]}>Total</Text>}
+              {(showDescription || (!showDetails && !showDescription)) && (
+                <View style={[s.thCell, s.cDesc]}>
+                  <Text style={s.th}>{customization?.itemsLabel?.trim() || "Désignation"}</Text>
+                </View>
+              )}
+              {showDetails && (
+                <View style={[s.thCell, s.cDesc]}>
+                  <Text style={s.th}>Description</Text>
+                </View>
+              )}
+              {showQuantity && (
+                <View style={[s.thCell, { width: w(44, 34), flexShrink: 0 }]}>
+                  <Text style={[s.th, { textAlign: "right" }]}>Qté</Text>
+                </View>
+              )}
+              {showUnit && (
+                <View style={[s.thCell, { width: w(44, 34), flexShrink: 0 }]}>
+                  <Text style={s.th}>Unité</Text>
+                </View>
+              )}
+              {showUnitPrice && (
+                <View style={[s.thCell, { width: w(68, 52), flexShrink: 0 }]}>
+                  <Text style={[s.th, { textAlign: "right" }]}>Prix unit.</Text>
+                </View>
+              )}
+              {showLineDiscount && (
+                <View style={[s.thCell, { width: w(54, 44), flexShrink: 0 }]}>
+                  <Text style={[s.th, { textAlign: "right" }]}>Remise</Text>
+                </View>
+              )}
+              {showLineTotal && (
+                <View style={[s.thCell, { width: w(76, 58), flexShrink: 0 }]}>
+                  <Text style={[s.th, { textAlign: "right" }]}>Total</Text>
+                </View>
+              )}
             </View>
             {draft.items.map((it, i) => (
               <View
@@ -539,19 +575,47 @@ export function DocumentPdf({ draft, company, theme, totals, customization }: Do
                 wrap={false}
                 style={[s.tr, effectiveTheme.table.rowAltBg && i % 2 === 1 ? { backgroundColor: effectiveTheme.table.rowAltBg } : {}]}
               >
-                {showReference && <Text style={[s.td, { width: w(56) }]}>{it.reference ?? ""}</Text>}
-                {(showDescription || (!showDetails && !showDescription)) && (
-                  <Text style={[s.td, s.cDesc]}>{showDescription ? it.description : ""}</Text>
+                {showReference && (
+                  <View style={[s.tdCell, { width: w(54, 42), flexShrink: 0 }]}>
+                    <Text style={{ fontSize: tableFontSize }}>{it.reference ?? ""}</Text>
+                  </View>
                 )}
-                {showDetails && <Text style={[s.td, s.cDesc]}>{it.details ?? ""}</Text>}
-                {showQuantity && <Text style={[s.td, { width: w(46), textAlign: "right" }]}>{formatQuantity(it.quantity)}</Text>}
-                {showUnit && <Text style={[s.td, { width: w(44) }]}>{unitDisplay(it.unit)}</Text>}
-                {showUnitPrice && <Text style={[s.td, { width: w(68), textAlign: "right" }]}>{formatAmount(it.unitPrice)}</Text>}
-                {showLineDiscount && <Text style={[s.td, { width: w(56), textAlign: "right" }]}>{formatAmount(it.lineDiscount ?? 0)}</Text>}
+                {(showDescription || (!showDetails && !showDescription)) && (
+                  <View style={[s.tdCell, s.cDesc]}>
+                    <Text style={{ fontSize: tableFontSize }}>{showDescription ? it.description : ""}</Text>
+                  </View>
+                )}
+                {showDetails && (
+                  <View style={[s.tdCell, s.cDesc]}>
+                    <Text style={{ fontSize: tableFontSize }}>{it.details ?? ""}</Text>
+                  </View>
+                )}
+                {showQuantity && (
+                  <View style={[s.tdCell, { width: w(44, 34), flexShrink: 0 }]}>
+                    <Text style={{ fontSize: tableFontSize, textAlign: "right" }}>{formatQuantity(it.quantity)}</Text>
+                  </View>
+                )}
+                {showUnit && (
+                  <View style={[s.tdCell, { width: w(44, 34), flexShrink: 0 }]}>
+                    <Text style={{ fontSize: tableFontSize }}>{unitDisplay(it.unit)}</Text>
+                  </View>
+                )}
+                {showUnitPrice && (
+                  <View style={[s.tdCell, { width: w(68, 52), flexShrink: 0 }]}>
+                    <Text style={{ fontSize: tableFontSize, textAlign: "right" }}>{formatAmount(it.unitPrice)}</Text>
+                  </View>
+                )}
+                {showLineDiscount && (
+                  <View style={[s.tdCell, { width: w(54, 44), flexShrink: 0 }]}>
+                    <Text style={{ fontSize: tableFontSize, textAlign: "right" }}>{formatAmount(it.lineDiscount ?? 0)}</Text>
+                  </View>
+                )}
                 {showLineTotal && (
-                  <Text style={[s.td, { width: w(76), textAlign: "right" }, { fontFamily: effectiveTheme.fonts.bodyBold }]}>
-                    {formatAmount(totalById.get(it.id) ?? 0)}
-                  </Text>
+                  <View style={[s.tdCell, { width: w(76, 58), flexShrink: 0 }]}>
+                    <Text style={{ fontSize: tableFontSize, textAlign: "right", fontFamily: effectiveTheme.fonts.bodyBold }}>
+                      {formatAmount(totalById.get(it.id) ?? 0)}
+                    </Text>
+                  </View>
                 )}
               </View>
             ))}
