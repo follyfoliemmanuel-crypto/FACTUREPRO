@@ -79,10 +79,16 @@ export function GuideFab() {
         frame = window.requestAnimationFrame(recompute);
       }, 120);
     };
+    const scheduleOnScroll = (event: Event) => {
+      const target = event.target;
+      // Scroll interne du panneau d'aide : ne pas déplacer le bouton pendant la lecture.
+      if (target instanceof Node && rootRef.current?.contains(target)) return;
+      schedule();
+    };
     schedule();
     window.addEventListener("resize", schedule);
     window.addEventListener("orientationchange", schedule);
-    window.addEventListener("scroll", schedule, true);
+    window.addEventListener("scroll", scheduleOnScroll, true);
     window.addEventListener("focusin", schedule);
     window.addEventListener("focusout", schedule);
     window.visualViewport?.addEventListener("resize", schedule);
@@ -110,7 +116,7 @@ export function GuideFab() {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("orientationchange", schedule);
-      window.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("scroll", scheduleOnScroll, true);
       window.removeEventListener("focusin", schedule);
       window.removeEventListener("focusout", schedule);
       window.visualViewport?.removeEventListener("resize", schedule);
@@ -132,7 +138,7 @@ export function GuideFab() {
         type="button"
         onClick={() => setPanelOpen((value) => !value)}
         className={cn(
-          "fixed z-[90] flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105",
+          "fixed z-[90] flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 sm:hover:scale-105",
           "bottom-20 right-4 lg:bottom-6", // fallback si les styles dynamiques ne sont pas encore mesurés
         )}
         style={{ right: placement.right, bottom: placement.bottom + keyboardInset }}
