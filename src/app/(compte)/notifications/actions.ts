@@ -1,5 +1,5 @@
 ﻿"use server";
-import { requireAccess } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/session";
 import {
   countUnreadUserNotifications,
   listUserNotifications,
@@ -8,7 +8,7 @@ import {
 } from "@/lib/data/notifications";
 
 export async function getMyNotificationsAction() {
-  const { user } = await requireAccess();
+  const { user } = await requireUser("/notifications");
   const [items, unread] = await Promise.all([
     listUserNotifications(user.id, 30),
     countUnreadUserNotifications(user.id),
@@ -24,13 +24,13 @@ export async function getMyNotificationsAction() {
 }
 
 export async function markNotificationReadAction(id: string) {
-  const { user } = await requireAccess();
+  const { user } = await requireUser("/notifications");
   await markUserNotificationRead(user.id, id);
   return { ok: true };
 }
 
 export async function markAllNotificationsReadAction() {
-  const { user } = await requireAccess();
+  const { user } = await requireUser("/notifications");
   const n = await markAllUserNotificationsRead(user.id);
   return { ok: true, count: n };
 }

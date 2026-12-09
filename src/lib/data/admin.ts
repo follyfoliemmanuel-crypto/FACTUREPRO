@@ -178,6 +178,14 @@ export async function reviewPayment(
         href: `/admin/paiements/${res.paymentId}`,
         metadata: { paymentId: res.paymentId, userId: res.userId, amount: res.amount },
       });
+      await createUserNotification({
+        userId: res.userId,
+        type: "payment_approved",
+        title: "Votre paiement a été validé",
+        body: res.message,
+        href: "/abonnement",
+        metadata: { paymentId: res.paymentId, amount: res.amount },
+      });
     } else {
       await createAdminNotification({
         type: "payment_rejected",
@@ -185,6 +193,14 @@ export async function reviewPayment(
         body: `Un paiement (${res.amount} FCFA, réf. ${res.ref}) a été refusé.`,
         href: `/admin/paiements/${res.paymentId}`,
         metadata: { paymentId: res.paymentId, userId: res.userId },
+      });
+      await createUserNotification({
+        userId: res.userId,
+        type: "payment_rejected",
+        title: "Votre paiement n'a pas été validé",
+        body: note ? `Motif : ${note}` : "Votre déclaration de paiement a été refusée. Vérifiez la référence puis déclarez à nouveau, ou contactez le support.",
+        href: "/abonnement",
+        metadata: { paymentId: res.paymentId },
       });
     }
   } catch {

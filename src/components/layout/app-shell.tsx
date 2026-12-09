@@ -9,11 +9,14 @@ import {
   FileText,
   HelpCircle,
   Home,
+  KeyRound,
   LayoutDashboard,
   LayoutTemplate,
   Menu,
   Palette,
   LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Settings,
   ShieldCheck,
@@ -40,15 +43,29 @@ const NAV = [
   { href: "/entreprise/design", label: "Design des documents", short: "Design", icon: Palette },
   { href: "/modeles", label: "Modèles de documents", short: "Modèles", icon: LayoutTemplate },
   { href: "/entreprise/personnalisation", label: "Personnaliser mes documents", short: "Perso", icon: FileText },
+  { href: "/activation", label: "Activation", short: "Activation", icon: KeyRound },
   { href: "/abonnement", label: "Abonnement", short: "Abonnement", icon: CreditCard },
   { href: "/parametres", label: "Paramètres", short: "Paramètres", icon: Settings },
   { href: "/aide", label: "Aide & assistance", short: "Aide", icon: HelpCircle },
 ];
 
+const STORAGE_KEY = "fp.sidebar.collapsed";
+
 function isActive(pathname: string, href: string, exact?: boolean) {
   if (href === "/documents") return pathname === "/documents" || (pathname.startsWith("/documents/") && !pathname.startsWith("/documents/nouveau"));
   return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 }
+
+const guideTarget = (href: string) =>
+  href === "/tableau-de-bord"
+    ? "nav-dashboard"
+    : href === "/documents"
+      ? "nav-documents"
+      : href === "/clients"
+        ? "nav-clients"
+        : href === "/abonnement"
+          ? "nav-subscription"
+          : undefined;
 
 export interface ShellAccount {
   email: string;
@@ -68,31 +85,95 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [collapsed, setCollapsed] = React.useState(false);
   const mobileNav = [NAV[0], NAV[2], null, NAV[3], NAV[1]];
+  const initial = (account.name || account.email).trim().charAt(0).toUpperCase() || "U";
+
+  React.useEffect(() => {
+    try {
+      setCollapsed(window.localStorage.getItem(STORAGE_KEY) === "1");
+    } catch {
+      /* stockage indisponible : menu déployé */
+    }
+  }, []);
 
   React.useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
 
+  React.useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [mobileMenuOpen]);
+
+  React.useEffect(() => {
+    const openForGuide = () => {
+      if (window.innerWidth < 1024) setMobileMenuOpen(true);
+    };
+    window.addEventListener("fp:open-guide-menu", openForGuide);
+    return () => window.removeEventListener("fp:open-guide-menu", openForGuide);
+  }, []);
+
+  function toggleCollapsed() {
+    setCollapsed((value) => {
+      const next = !value;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        /* préférence non persistée */
+      }
+      return next;
+    });
+  }
+
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
+    <div className={cn("min-h-dvh lg:grid", collapsed ? "lg:grid-cols-[76px_1fr]" : "lg:grid-cols-[248px_1fr]")}>
       <SessionKeepAlive />
       {/* Barre latérale (ordinateur / tablette paysage) */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 lg:hidden" onClick={() => setMobileMenuOpen(false)} aria-hidden />
+        <div className="fixed inset-0 z-50 bg-black/45 lg:hidden" onClick={() => setMobileMenuOpen(false)} aria-hidden />
       )}
       <aside
+        role={mobileMenuOpen ? "dialog" : undefined}
+        aria-modal={mobileMenuOpen ? true : undefined}
+        aria-label="Navigation principale"
         className={cn(
-          "h-dvh flex-col border-r border-border/70 bg-card px-3 py-4 backdrop-blur",
+          "h-dvh flex-col border-r border-border/70 bg-card backdrop-blur",
           mobileMenuOpen
-            ? "fixed inset-y-0 left-0 z-[60] flex w-[272px] max-w-[85vw] shadow-xl"
+            ? "fixed inset-y-0 left-0 z-[60] flex w-[272px] max-w-[85vw] overflow-y-auto px-3 py-4 shadow-xl lg:hidden"
             : "sticky top-0 hidden lg:flex lg:bg-card/80",
+          !mobileMenuOpen && (collapsed ? "lg:px-2 lg:py-4" : "lg:px-3 lg:py-4"),
         )}
       >
-        <div className="flex items-center justify-between gap-2 px-1">
-          <Link href="/tableau-de-bord" className="px-1" aria-label="Tableau de bord">
-            <BrandMark />
-          </Link>
+        <div className={cn("flex items-center justify-between gap-1 px-1", collapsed && "lg:flex-col lg:gap-2")}>
+          {collapsed ? (
+            <>
+              <Link
+                href="/tableau-de-bord"
+                className="hidden size-10 items-center justify-center rounded-lg bg-primary text-sm font-extrabold text-primary-foreground lg:flex"
+                aria-label="Tableau de bord"
+                title="Tableau de bord"
+              >
+                FP
+              </Link>
+              <Link href="/tableau-de-bord" className="px-1 lg:hidden" aria-label="Tableau de bord">
+                <BrandMark />
+              </Link>
+            </>
+          ) : (
+            <Link href="/tableau-de-bord" className="px-1" aria-label="Tableau de bord">
+              <BrandMark />
+            </Link>
+          )}
           <button
             type="button"
             className="rounded-lg p-2 text-muted-foreground hover:bg-secondary lg:hidden"
@@ -101,21 +182,49 @@ export function AppShell({
           >
             <X className="size-5" />
           </button>
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            className={cn(
+              "hidden size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary lg:flex",
+              collapsed ? "lg:mx-auto" : "lg:ml-auto",
+            )}
+            aria-label={collapsed ? "Déployer le menu" : "Réduire le menu"}
+            title={collapsed ? "Déployer le menu" : "Réduire le menu"}
+          >
+            {collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
+          </button>
         </div>
-        <Link href="/documents/nouveau" data-guide="create-document-btn" className={cn(buttonVariants({ size: "default" }), "mx-1 mt-4 w-[calc(100%-0.5rem)] justify-center")}>
-          <Plus /> Nouveau document
+
+        <Link
+          href="/documents/nouveau"
+          data-guide="create-document-btn"
+          title={collapsed ? "Nouveau document" : undefined}
+          aria-label="Nouveau document"
+          className={cn(
+            buttonVariants({ size: "default" }),
+            "mx-1 mt-4 w-[calc(100%-0.5rem)] justify-center",
+            collapsed && "lg:mx-auto lg:size-10 lg:w-10 lg:px-0",
+          )}
+        >
+          <Plus />
+          <span className={cn(collapsed && "lg:hidden")}>Nouveau document</span>
         </Link>
+
         <nav className="mt-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-3 pr-1" aria-label="Navigation principale">
           <Link
             href="/?vitrine=1"
+            title={collapsed ? "Accueil du site" : undefined}
             aria-current={pathname === "/" ? "page" : undefined}
             className={cn(
-              "flex h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+              "flex h-10 shrink-0 items-center gap-3 rounded-lg text-sm font-medium transition-colors",
+              "px-3",
+              collapsed && "lg:justify-center lg:px-0",
               pathname === "/" ? "bg-primary/[0.08] text-primary" : "text-foreground/70 hover:bg-secondary/70 hover:text-foreground",
             )}
           >
-            <Home className="size-[18px]" />
-            Accueil du site
+            <Home className="size-[18px] shrink-0" />
+            <span className={cn("truncate", collapsed && "lg:hidden")}>Accueil du site</span>
           </Link>
           {NAV.map((item) => {
             const active = isActive(pathname, item.href, item.exact);
@@ -123,47 +232,53 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
+                title={collapsed ? item.label : undefined}
+                aria-label={item.label}
                 aria-current={active ? "page" : undefined}
-                data-guide={
-                  item.href === "/tableau-de-bord"
-                    ? "nav-dashboard"
-                    : item.href === "/documents"
-                      ? "nav-documents"
-                      : item.href === "/clients"
-                        ? "nav-clients"
-                        : item.href === "/abonnement"
-                          ? "nav-subscription"
-                          : undefined
-                }
+                data-guide={guideTarget(item.href)}
                 className={cn(
-                  "flex h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+                  "flex h-10 shrink-0 items-center gap-3 rounded-lg text-sm font-medium transition-colors",
+                  "px-3",
+                  collapsed && "lg:justify-center lg:px-0",
                   active ? "bg-primary/[0.08] text-primary" : "text-foreground/70 hover:bg-secondary/70 hover:text-foreground",
                 )}
               >
-                <item.icon className="size-[18px]" />
-                {item.label}
+                <item.icon className="size-[18px] shrink-0" />
+                <span className={cn("truncate", collapsed && "lg:hidden")}>{item.label}</span>
               </Link>
             );
           })}
         </nav>
+
         <div className="shrink-0 space-y-2 border-t border-border/60 pt-3">
-          <div className="flex justify-end px-1">
+          <div className={cn("flex justify-end px-1", collapsed && "lg:justify-center lg:px-0")}>
             <UserNotificationsBell />
           </div>
           {account.isAdmin && (
             <Link
               href="/admin"
-              className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-primary/10"
+              title={collapsed ? "Administration" : undefined}
+              aria-label="Administration"
+              className={cn(
+                "flex h-10 items-center gap-3 rounded-lg text-sm font-semibold text-primary hover:bg-primary/10",
+                "px-3",
+                collapsed && "lg:justify-center lg:px-0",
+              )}
             >
-              <ShieldCheck className="size-[18px]" /> Administration
+              <ShieldCheck className="size-[18px] shrink-0" />
+              <span className={cn(collapsed && "lg:hidden")}>Administration</span>
             </Link>
           )}
-          <div className="rounded-xl border bg-background/60 p-3">
-            <Link href="/parametres" className="flex items-center gap-3 rounded-lg hover:text-primary">
+          <div className={cn("rounded-xl border bg-background/60 p-3", collapsed && "lg:p-1.5")}>
+            <Link
+              href="/parametres"
+              className={cn("flex items-center gap-3 rounded-lg hover:text-primary", collapsed && "justify-center")}
+              title={collapsed ? `${account.name || account.email} · Paramètres` : undefined}
+            >
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
-                {(account.name || account.email).trim().charAt(0).toUpperCase() || "U"}
+                {initial}
               </span>
-              <span className="min-w-0">
+              <span className={cn("min-w-0", collapsed && "lg:hidden")}>
                 <span className="block truncate text-sm font-semibold" title={account.name || account.email}>
                   {account.name || account.email}
                 </span>
@@ -172,17 +287,28 @@ export function AppShell({
                 </span>
               </span>
             </Link>
-            <Link href="/parametres" className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-primary">
+            <Link
+              href="/parametres"
+              className={cn("mt-2 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-primary", collapsed && "lg:hidden")}
+            >
               <Settings className="size-4" /> Mon profil
             </Link>
             {account.isAdmin && (
-              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+              <span className={cn("mt-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary", collapsed && "lg:hidden")}>
                 <ShieldCheck className="size-3" /> Administrateur
               </span>
             )}
             <form action={signOut}>
-              <button type="submit" className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-primary">
-                <LogOut className="size-4" /> Se déconnecter
+              <button
+                type="submit"
+                title={collapsed ? "Se déconnecter" : undefined}
+                aria-label="Se déconnecter"
+                className={cn(
+                  "mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-primary",
+                  collapsed && "lg:mx-auto lg:flex lg:justify-center",
+                )}
+              >
+                <LogOut className="size-4" /> <span className={cn(collapsed && "lg:hidden")}>Se déconnecter</span>
               </button>
             </form>
           </div>
@@ -190,47 +316,24 @@ export function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        {/* En-tête mobile */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border/70 bg-background/95 px-4 backdrop-blur lg:hidden">
-          <div className="flex items-center gap-2">
+        {/* En-tête mobile : volontairement compact pour éviter tout débordement */}
+        <header className="sticky top-0 z-30 flex h-14 min-w-0 items-center justify-between gap-2 border-b border-border/70 bg-background/95 px-3 backdrop-blur lg:hidden">
+          <div className="flex min-w-0 items-center gap-1">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               className="rounded-lg p-2 text-muted-foreground hover:bg-secondary"
               aria-label="Ouvrir le menu"
+              aria-expanded={mobileMenuOpen}
             >
               <Menu className="size-5" />
             </button>
-            <Link href="/" aria-label="Accueil du site">
-              <BrandMark />
+            <Link href="/tableau-de-bord" aria-label="Tableau de bord" className="min-w-0">
+              <BrandMark className="[&_img]:h-8 [&_img]:max-w-[132px] [&_img]:sm:h-9 [&_img]:sm:max-w-[160px]" />
             </Link>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-0.5">
             <UserNotificationsBell />
-            {account.isAdmin && (
-              <Link href="/admin" className={cn(buttonVariants({ variant: "ghost", size: "icon" }))} aria-label="Administration">
-                <ShieldCheck className="size-5" />
-              </Link>
-            )}
-            <Link
-              href="/parametres"
-              className={cn(buttonVariants({ variant: "ghost", size: "icon" }))}
-              aria-label="Paramètres"
-            >
-              <Settings className="size-5" />
-            </Link>
-            <Link
-              href="/entreprise/design"
-              className={cn(buttonVariants({ variant: "ghost", size: "icon" }))}
-              aria-label="Design des documents"
-            >
-              <Palette className="size-5" />
-            </Link>
-            <form action={signOut}>
-              <button type="submit" className={cn(buttonVariants({ variant: "ghost", size: "icon" }))} aria-label="Se déconnecter">
-                <LogOut className="size-5" />
-              </button>
-            </form>
           </div>
         </header>
         {locked && (
@@ -239,7 +342,7 @@ export function AppShell({
           </div>
         )}
 
-        <main className="flex-1 pb-24 lg:pb-10">{children}</main>
+        <main className="min-w-0 flex-1 pb-24 lg:pb-10">{children}</main>
 
         {/* Barre de navigation basse (smartphones) */}
         <nav
@@ -268,17 +371,7 @@ export function AppShell({
                 key={`${item.href}-${i}`}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                data-guide={
-                  item.href === "/tableau-de-bord"
-                    ? "nav-dashboard"
-                    : item.href === "/documents"
-                      ? "nav-documents"
-                      : item.href === "/clients"
-                        ? "nav-clients"
-                        : item.href === "/abonnement"
-                          ? "nav-subscription"
-                          : undefined
-                }
+                data-guide={guideTarget(item.href)}
                 className={cn(
                   "flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-semibold",
                   active ? "text-primary" : "text-muted-foreground",
@@ -308,7 +401,7 @@ export function PageHeader({
 }) {
   return (
     <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
-      <div>
+      <div className="min-w-0">
         <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-[28px]">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground sm:text-[15px]">{description}</p>}
       </div>

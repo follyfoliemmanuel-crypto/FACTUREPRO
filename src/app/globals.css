@@ -67,6 +67,14 @@
     background-image: radial-gradient(hsl(var(--ink) / 0.05) 1px, transparent 1px);
     background-size: 14px 14px;
   }
+  /* Évite le zoom automatique des champs sur iOS (taille < 16px). */
+  @media (max-width: 640px) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

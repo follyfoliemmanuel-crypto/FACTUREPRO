@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
-import { KeyRound, Monitor, ShieldCheck, UserRound } from "lucide-react";
+import { BellRing, KeyRound, Monitor, ShieldCheck, UserRound } from "lucide-react";
 import { AdminTitle, Panel } from "@/components/admin/ui";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { PasswordForm, RevokeOtherSessionsButton } from "@/components/settings/settings-forms";
 import { SessionsPanel } from "@/components/settings/sessions-panel";
+import { NotificationSettings } from "@/components/settings/notification-settings";
 import { requireAdmin } from "@/lib/auth/session";
 import { hasPassword } from "@/lib/auth/mfa";
 import { listUserSessions } from "@/lib/auth/sessions";
+import { getNotificationPreferences } from "@/lib/data/notifications";
+import { listPushDevices, pushConfigured, pushPublicKey } from "@/lib/push";
 import { formatDate } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Paramètres" };
@@ -14,7 +17,12 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminSettingsPage() {
   const { user, profile } = await requireAdmin();
-  const [sessions, password] = await Promise.all([listUserSessions(user.id), hasPassword(user.id)]);
+  const [sessions, password, preferences, devices] = await Promise.all([
+    listUserSessions(user.id),
+    hasPassword(user.id),
+    getNotificationPreferences(user.id),
+    listPushDevices(user.id),
+  ]);
   const otherSessions = sessions.filter((s) => s.id !== user.sessionId).length;
 
   return (
@@ -64,6 +72,26 @@ export default async function AdminSettingsPage() {
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
             <RevokeOtherSessionsButton count={otherSessions} />
           </div>
+        </Panel>
+
+        <Panel
+          title="Notifications administrateur"
+          action={<BellRing className="size-4 text-muted-foreground" />}
+          className="lg:col-span-2"
+        >
+          <NotificationSettings
+            adminMode
+            initialPreferences={preferences}
+            publicKey={pushPublicKey()}
+            configured={pushConfigured()}
+            devices={devices.map((d) => ({
+              id: d.id,
+              endpoint: d.endpoint,
+              userAgent: d.userAgent,
+              lastSeenAt:
+                d.lastSeenAt instanceof Date ? d.lastSeenAt.toISOString() : String(d.lastSeenAt ?? new Date().toISOString()),
+            }))}
+          />
         </Panel>
 
         <Panel title="Règles de sécurité" className="lg:col-span-2">

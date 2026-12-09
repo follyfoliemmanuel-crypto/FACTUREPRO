@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/layout/app-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DeclarePaymentForm, RedeemCodeForm } from "@/components/subscription/subscription-forms";
+import { CopyCodeButton } from "@/components/subscription/copy-code-button";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { requireUser } from "@/lib/auth/session";
 import { getMyAvailableActivationCodes, myPayments } from "@/lib/data/subscription";
@@ -56,15 +57,30 @@ export default async function SubscriptionPage() {
         <Card className="border-primary/30 bg-primary/[0.03]">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <KeyRound className="size-4 text-primary" /> Vous avez {availableCodes.length} code{availableCodes.length > 1 ? "s" : ""} d&apos;activation disponible{availableCodes.length > 1 ? "s" : ""}
+              <KeyRound className="size-4 text-primary" /> Mes activations ({availableCodes.length})
             </CardTitle>
-            <CardDescription>Copiez-le ou activez-le directement depuis votre page Activation.</CardDescription>
+            <CardDescription>
+              Votre code est disponible directement ici. Copiez-le ou activez-le depuis votre page Activation.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-wrap items-center justify-between gap-3">
-            <span className="font-mono text-sm font-bold">{availableCodes[0].code}</span>
-            <Link href="/activation" className={cn(buttonVariants({ size: "sm" }))}>
-              Ouvrir l&apos;activation
-            </Link>
+          <CardContent className="space-y-3">
+            {availableCodes.map((c) => (
+              <div key={c.id} className="flex flex-col gap-3 rounded-lg border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="select-all break-all font-mono text-base font-bold tracking-wider">{c.code}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Généré le {formatDate(c.createdAt)} ·{" "}
+                    {c.expiresAt ? `valable jusqu'au ${formatDate(c.expiresAt)}` : "sans expiration"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-start gap-2">
+                  <CopyCodeButton code={c.code} label="Copier le code" />
+                  <Link href="/activation" className={cn(buttonVariants({ size: "sm" }))}>
+                    Activer
+                  </Link>
+                </div>
+              </div>
+            ))}
           </CardContent>
         </Card>
       )}

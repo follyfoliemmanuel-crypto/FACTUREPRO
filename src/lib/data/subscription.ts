@@ -166,6 +166,13 @@ export async function redeemCode(userId: string, raw: unknown): Promise<RedeemRe
       href: "/admin/utilisateurs",
       metadata: { userId },
     });
+    await createUserNotification({
+      userId,
+      type: "activation_success",
+      title: "Votre abonnement est activé",
+      body: `Votre code d'activation a été utilisé. Abonnement actif jusqu'au ${result.endsAt.toLocaleDateString("fr-FR")}.`,
+      href: "/abonnement",
+    });
   } catch {
     // ne pas bloquer l'activation si notif échoue
   }

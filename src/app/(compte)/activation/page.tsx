@@ -32,6 +32,7 @@ export default async function ActivationPage() {
           availableCodes: availableCodes.map((c) => ({
             id: c.id,
             code: c.code,
+            createdAt: c.createdAt.toISOString(),
             expiresAt: c.expiresAt ? c.expiresAt.toISOString() : null,
           })),
         }}

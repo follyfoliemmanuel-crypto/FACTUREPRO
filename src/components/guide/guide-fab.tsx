@@ -1,13 +1,12 @@
 "use client";
 import * as React from "react";
 import { HelpCircle, X, BookOpen } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useGuide } from "./guide-provider";
 import { GUIDES } from "./guides";
 
 export function GuideFab() {
-  const { open, setOpen, startGuide, progress } = useGuide();
+  const { startGuide, resumeGuide, progress } = useGuide();
   const [panelOpen, setPanelOpen] = React.useState(false);
 
   return (
@@ -24,7 +23,7 @@ export function GuideFab() {
       </button>
 
       {panelOpen && (
-        <div className="fixed bottom-36 right-4 z-[90] w-[min(90vw,340px)] rounded-xl border bg-card p-4 shadow-xl lg:bottom-24">
+        <div className="fixed bottom-36 right-4 z-[90] max-h-[70dvh] w-[min(90vw,340px)] overflow-y-auto rounded-xl border bg-card p-4 shadow-xl lg:bottom-24">
           <div className="mb-3 flex items-center gap-2">
             <BookOpen className="size-4 text-primary" />
             <p className="font-display text-sm font-bold">Aide & guidage</p>
@@ -39,7 +38,8 @@ export function GuideFab() {
                   <button
                     type="button"
                     onClick={() => {
-                      void startGuide(g.id);
+                      if (started && !done) resumeGuide(g.id);
+                      else void startGuide(g.id);
                       setPanelOpen(false);
                     }}
                     className="w-full rounded-lg border px-3 py-2 text-left text-sm hover:bg-secondary"
@@ -54,7 +54,7 @@ export function GuideFab() {
             })}
           </ul>
           <p className="mt-3 text-[11px] text-muted-foreground">
-            Le guidage met en évidence les éléments de l’écran. Vous pouvez le mettre en pause à tout moment.
+            Le guidage met en évidence les éléments de l&apos;écran. Vous pouvez le quitter à tout moment.
           </p>
         </div>
       )}

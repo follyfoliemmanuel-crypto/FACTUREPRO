@@ -333,3 +333,35 @@ export const adminNotificationReads = fp.table(
   },
   (t) => [index("admin_notification_reads_admin_idx").on(t.adminId, t.readAt)],
 );
+
+/** Préférences de notifications, par compte. */
+export const notificationPreferences = fp.table("notification_preferences", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  inApp: boolean("in_app").notNull().default(true),
+  push: boolean("push").notNull().default(true),
+  payments: boolean("payments").notNull().default(true),
+  activations: boolean("activations").notNull().default(true),
+  subscription: boolean("subscription").notNull().default(true),
+  security: boolean("security").notNull().default(true),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/** Abonnements Web Push d'un compte (un par appareil/navigateur). */
+export const pushSubscriptions = fp.table(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent").notNull().default(""),
+    failureCount: integer("failure_count").notNull().default(0),
+    lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("push_subscriptions_endpoint_key").on(t.endpoint),
+    index("push_subscriptions_user_idx").on(t.userId),
+  ],
+);

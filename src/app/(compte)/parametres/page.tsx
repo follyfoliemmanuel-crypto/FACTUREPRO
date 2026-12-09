@@ -1,27 +1,35 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, KeyRound, ShieldCheck, UserRound } from "lucide-react";
+import { BellRing, BookOpen, KeyRound, ShieldCheck, UserRound } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NameForm, PasswordForm, RevokeOtherSessionsButton } from "@/components/settings/settings-forms";
 import { SessionsPanel } from "@/components/settings/sessions-panel";
+import { NotificationSettings } from "@/components/settings/notification-settings";
 import { requireUser } from "@/lib/auth/session";
 import { hasPassword } from "@/lib/auth/mfa";
 import { listUserSessions } from "@/lib/auth/sessions";
+import { getNotificationPreferences } from "@/lib/data/notifications";
+import { listPushDevices, pushConfigured, pushPublicKey } from "@/lib/push";
 
 export const metadata: Metadata = { title: "Paramètres" };
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const { user, profile } = await requireUser("/parametres");
-  const [sessions, password] = await Promise.all([listUserSessions(user.id), hasPassword(user.id)]);
+  const [sessions, password, preferences, devices] = await Promise.all([
+    listUserSessions(user.id),
+    hasPassword(user.id),
+    getNotificationPreferences(user.id),
+    listPushDevices(user.id),
+  ]);
   const otherSessions = sessions.filter((s) => s.id !== user.sessionId).length;
 
   return (
     <div className="container max-w-4xl space-y-5 py-6 lg:py-10">
-      <PageHeader title="Paramètres" description="Votre compte, votre mot de passe et vos appareils connectés." />
+      <PageHeader title="Paramètres" description="Votre compte, vos notifications et vos appareils connectés." />
 
       <Card>
         <CardHeader>
@@ -33,28 +41,36 @@ export default async function SettingsPage() {
         <CardContent className="space-y-4">
           <div>
             <p className="text-xs font-semibold text-muted-foreground">Adresse e-mail</p>
-            <p className="mt-1 text-sm font-medium">{user.email}</p>
+            <p className="mt-1 break-all text-sm font-medium">{user.email}</p>
             <p className="text-xs text-muted-foreground">L&apos;adresse e-mail ne peut pas être modifiée ici.</p>
-            <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BookOpen className="size-4 text-primary" /> Tutoriel interactif
-          </CardTitle>
-          <CardDescription>
-            Besoin de revoir comment configurer votre entreprise, créer un devis ou envoyer sur WhatsApp ?
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">
-            Recommencer le tutoriel ne modifie ni vos documents ni vos paramètres.
-          </p>
-          <Link href="/aide" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-            Recommencer le tutoriel
-          </Link>
+          </div>
+          <NameForm initialName={user.name} />
         </CardContent>
       </Card>
-    </div>
-          <NameForm initialName={user.name} />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <BellRing className="size-4 text-primary" /> Notifications
+          </CardTitle>
+          <CardDescription>
+            Choisissez les alertes reçues dans l&apos;application et activez les notifications sur vos appareils.
+            {profile.role === "admin" ? " Les alertes d'administration ne sont envoyées qu'aux administrateurs." : ""}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <NotificationSettings
+            initialPreferences={preferences}
+            publicKey={pushPublicKey()}
+            configured={pushConfigured()}
+            devices={devices.map((d) => ({
+              id: d.id,
+              endpoint: d.endpoint,
+              userAgent: d.userAgent,
+              lastSeenAt:
+                d.lastSeenAt instanceof Date ? d.lastSeenAt.toISOString() : String(d.lastSeenAt ?? new Date().toISOString()),
+            }))}
+          />
         </CardContent>
       </Card>
 
@@ -84,25 +100,7 @@ export default async function SettingsPage() {
           <SessionsPanel sessions={sessions} currentId={user.sessionId} />
           <div className="flex flex-wrap items-center gap-2 border-t pt-4">
             <RevokeOtherSessionsButton count={otherSessions} />
-            <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BookOpen className="size-4 text-primary" /> Tutoriel interactif
-          </CardTitle>
-          <CardDescription>
-            Besoin de revoir comment configurer votre entreprise, créer un devis ou envoyer sur WhatsApp ?
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">
-            Recommencer le tutoriel ne modifie ni vos documents ni vos paramètres.
-          </p>
-          <Link href="/aide" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-            Recommencer le tutoriel
-          </Link>
-        </CardContent>
-      </Card>
-    </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -127,6 +125,7 @@ export default async function SettingsPage() {
           </p>
         </CardContent>
       </Card>
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">

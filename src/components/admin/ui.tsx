@@ -167,12 +167,12 @@ export function ResponsiveTable<T>({
   if (rows.length === 0) return <EmptyRow>{empty}</EmptyRow>;
   return (
     <>
-      <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
-        <table className="w-full text-sm">
+      <div className="hidden overflow-x-auto rounded-xl border bg-card md:block">
+        <table className="w-full min-w-[720px] text-sm">
           <thead className="bg-secondary/60 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               {columns.map((c) => (
-                <th key={c.header} scope="col" className={cn("px-4 py-2.5 font-semibold", c.className)}>
+                <th key={c.header} scope="col" className={cn("whitespace-nowrap px-4 py-2.5 font-semibold", c.className)}>
                   {c.header}
                 </th>
               ))}
@@ -200,9 +200,9 @@ export function ResponsiveTable<T>({
                   {c.cell(r)}
                 </div>
               ) : (
-                <div key={c.header} className="flex items-center justify-between gap-3 py-0.5">
-                  <span className="text-xs text-muted-foreground">{c.header}</span>
-                  <span className="text-right">{c.cell(r)}</span>
+                <div key={c.header} className="flex items-start justify-between gap-3 py-0.5">
+                  <span className="shrink-0 text-xs text-muted-foreground">{c.header}</span>
+                  <span className="min-w-0 break-words text-right">{c.cell(r)}</span>
                 </div>
               ),
             )}
