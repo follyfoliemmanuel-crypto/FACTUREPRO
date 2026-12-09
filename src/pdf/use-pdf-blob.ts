@@ -18,11 +18,11 @@ interface RenderResult {
  * Le statut est DÉRIVÉ (pas de setState synchrone dans l'effet : compatible
  * avec la règle react-hooks/set-state-in-effect de Next.js 16).
  */
-export function usePdfBlob(props: DocumentPdfProps | null, delay = 350) {
+export function usePdfBlob(props: DocumentPdfProps | null, delay = 350, enabled = true) {
   const [result, setResult] = React.useState<RenderResult>({ for: null, blob: null, error: null });
 
   React.useEffect(() => {
-    if (!props) return;
+    if (!props || !enabled) return;
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       try {
@@ -39,9 +39,10 @@ export function usePdfBlob(props: DocumentPdfProps | null, delay = 350) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [props, delay]);
+  }, [props, delay, enabled]);
 
-  const status: PdfStatus = !props ? "idle" : result.for !== props ? "rendering" : result.error ? "error" : "ready";
+  const status: PdfStatus =
+    !props || !enabled ? "idle" : result.for !== props ? "rendering" : result.error ? "error" : "ready";
 
   /** Génère immédiatement (ex. au clic sur « Télécharger ») si l'aperçu n'est pas à jour. */
   const getFreshBlob = React.useCallback(async () => {

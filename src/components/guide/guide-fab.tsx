@@ -68,9 +68,16 @@ export function GuideFab() {
 
   React.useEffect(() => {
     let frame = 0;
+    let timer = 0;
+    let scheduled = false;
     const schedule = () => {
-      cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(recompute);
+      if (scheduled) return; // throttle : pas de scan DOM complet à chaque mutation / scroll / touche
+      scheduled = true;
+      timer = window.setTimeout(() => {
+        scheduled = false;
+        cancelAnimationFrame(frame);
+        frame = window.requestAnimationFrame(recompute);
+      }, 120);
     };
     schedule();
     window.addEventListener("resize", schedule);
@@ -98,6 +105,8 @@ export function GuideFab() {
       });
     }
     return () => {
+      scheduled = false;
+      window.clearTimeout(timer);
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("orientationchange", schedule);

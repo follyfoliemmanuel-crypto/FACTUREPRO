@@ -169,6 +169,7 @@ export function AppShell({
           {collapsed ? (
             <>
               <Link
+            prefetch={false}
                 href="/tableau-de-bord"
                 className="hidden size-10 items-center justify-center rounded-lg bg-primary text-sm font-extrabold text-primary-foreground lg:flex"
                 aria-label="Tableau de bord"
@@ -176,14 +177,14 @@ export function AppShell({
               >
                 FP
               </Link>
-              <Link href="/tableau-de-bord" className="px-1 lg:hidden" aria-label="Tableau de bord">
+              <Link prefetch={false} href="/tableau-de-bord" className="px-1 lg:hidden" aria-label="Tableau de bord">
                 <span className="inline-flex items-center rounded-xl bg-white px-2 py-1.5">
                   <BrandMark className="[&_img]:h-8 [&_img]:max-w-[140px]" />
                 </span>
               </Link>
             </>
           ) : (
-            <Link href="/tableau-de-bord" className="px-1" aria-label="Tableau de bord">
+            <Link prefetch={false} href="/tableau-de-bord" className="px-1" aria-label="Tableau de bord">
               <span className="inline-flex items-center rounded-xl bg-white px-2 py-1.5">
                 <BrandMark className="[&_img]:h-8 [&_img]:max-w-[140px]" />
               </span>
@@ -213,6 +214,7 @@ export function AppShell({
         </div>
 
         <Link
+            prefetch={false}
           href="/documents/nouveau"
           data-guide="create-document-btn"
           title={collapsed ? "Nouveau document" : undefined}
@@ -229,6 +231,7 @@ export function AppShell({
 
         <nav className="mt-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-3 pr-1" aria-label="Navigation principale">
           <Link
+            prefetch={false}
             href="/?vitrine=1"
             title={collapsed ? "Accueil du site" : undefined}
             aria-current={pathname === "/" ? "page" : undefined}
@@ -246,6 +249,7 @@ export function AppShell({
             const active = isActive(pathname, item.href, item.exact);
             return (
               <Link
+            prefetch={false}
                 key={item.href}
                 href={item.href}
                 title={collapsed ? item.label : undefined}
@@ -275,6 +279,7 @@ export function AppShell({
           </div>
           {account.isAdmin && (
             <Link
+            prefetch={false}
               href="/admin"
               title={collapsed ? "Administration" : undefined}
               aria-label="Administration"
@@ -290,6 +295,7 @@ export function AppShell({
           )}
           <div className={cn("rounded-xl border border-white/10 bg-white/5 p-3", collapsed && "lg:p-1.5")}>
             <Link
+            prefetch={false}
               href="/parametres"
               className={cn("flex items-center gap-3 rounded-lg hover:text-white", collapsed && "justify-center")}
               title={collapsed ? `${account.name || account.email} · Paramètres` : undefined}
@@ -307,6 +313,7 @@ export function AppShell({
               </span>
             </Link>
             <Link
+            prefetch={false}
               href="/parametres"
               className={cn("mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-white/80 hover:text-white", collapsed && "lg:hidden")}
             >
@@ -348,7 +355,7 @@ export function AppShell({
             >
               <Menu className="size-5" />
             </button>
-            <Link href="/tableau-de-bord" aria-label="Tableau de bord" className="min-w-0">
+            <Link prefetch={false} href="/tableau-de-bord" aria-label="Tableau de bord" className="min-w-0">
               <BrandMark className="[&_img]:h-8 [&_img]:max-w-[132px] [&_img]:sm:h-9 [&_img]:sm:max-w-[160px]" />
             </Link>
           </div>
@@ -374,6 +381,7 @@ export function AppShell({
               return (
                 <div key="create" className="flex justify-center">
                   <Link
+            prefetch={false}
                     href="/documents/nouveau"
                     aria-label="Créer un devis ou une facture"
                     data-guide="create-document-btn"
@@ -388,6 +396,7 @@ export function AppShell({
             const active = isActive(pathname, item.href, item.exact);
             return (
               <Link
+            prefetch={false}
                 key={`${item.href}-${i}`}
                 href={item.href}
                 aria-current={active ? "page" : undefined}

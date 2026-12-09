@@ -98,8 +98,17 @@ export function DocumentEditor({
   const [saving, setSaving] = React.useState(false);
   const [showErrors, setShowErrors] = React.useState(false);
   const [previewOpen, setPreviewOpen] = React.useState(false); // mobile
+  const [desktopPreview, setDesktopPreview] = React.useState(false);
   const [waOpen, setWaOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    const query = window.matchMedia("(min-width: 1024px)");
+    const update = () => setDesktopPreview(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
   // Capacité du navigateur : false au rendu serveur, valeur réelle côté client.
   const shareSupported = React.useSyncExternalStore(
@@ -193,7 +202,10 @@ export function DocumentEditor({
       customization: activeCustomization,
     };
   }, [hydrated, items, draft, totals.discount, company, theme, activeCustomization]);
-  const pdf = usePdfBlob(pdfProps);
+  // Ne rendre / re-rendre le PDF que si un aperçu est réellement visible.
+  // Les téléchargements / partages génèrent toujours un PDF frais à la demande.
+  const previewVisible = desktopPreview || previewOpen;
+  const pdf = usePdfBlob(pdfProps, 600, previewVisible);
 
   // --- Actions
   const waMessage = buildWhatsAppMessage({
