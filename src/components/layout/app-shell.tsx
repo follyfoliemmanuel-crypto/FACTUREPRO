@@ -63,9 +63,15 @@ const guideTarget = (href: string) =>
       ? "nav-documents"
       : href === "/clients"
         ? "nav-clients"
-        : href === "/abonnement"
-          ? "nav-subscription"
-          : undefined;
+        : href === "/entreprise"
+          ? "nav-company"
+          : href === "/entreprise/design"
+            ? "nav-personalization"
+            : href === "/parametres"
+              ? "nav-settings"
+              : href === "/abonnement"
+                ? "nav-subscription"
+                : undefined;
 
 export interface ShellAccount {
   email: string;

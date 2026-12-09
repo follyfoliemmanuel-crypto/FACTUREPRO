@@ -164,6 +164,12 @@ export function NotificationBell({
   }, [open]);
 
   React.useEffect(() => {
+    const openForGuide = () => setOpen(true);
+    window.addEventListener("fp:open-guide-notifications", openForGuide);
+    return () => window.removeEventListener("fp:open-guide-notifications", openForGuide);
+  }, []);
+
+  React.useEffect(() => {
     if (!detail) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -229,6 +235,7 @@ export function NotificationBell({
 
       {open && (
         <div
+          data-guide="notifications-panel"
           role="dialog"
           aria-label={label}
           className={cn(

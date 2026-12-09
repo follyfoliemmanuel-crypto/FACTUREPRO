@@ -57,7 +57,10 @@ export function DashboardView({ stats, recent = [] }: { stats: DashboardStats; r
 
   return (
     <div className="container max-w-6xl space-y-6 py-6 lg:py-10">
-      <section className="relative overflow-hidden rounded-2xl border border-primary/20 bg-ink p-5 text-white shadow-card sm:p-6">
+      <section
+        data-guide="dashboard-hero"
+        className="relative overflow-hidden rounded-2xl border border-primary/20 bg-ink p-5 text-white shadow-card sm:p-6"
+      >
         <span aria-hidden className="absolute -right-16 -top-20 size-56 rounded-full bg-primary/25 blur-3xl" />
         <span aria-hidden className="absolute -bottom-24 left-1/3 size-56 rounded-full bg-sky-500/20 blur-3xl" />
         <div className="relative flex items-center gap-4">

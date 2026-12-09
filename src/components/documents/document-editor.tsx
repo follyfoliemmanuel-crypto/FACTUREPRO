@@ -324,8 +324,8 @@ export function DocumentEditor({
   const profileIncomplete = hydrated && (!company.name.trim() || !company.phone.trim());
 
   const actions = (
-    <div className="flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row">
-      <Button className="flex-1" onClick={save} loading={saving}>
+    <div data-guide="document-actions" className="flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row">
+      <Button data-guide="document-save-btn" className="flex-1" onClick={save} loading={saving}>
         <Save /> {docId ? "Enregistrer" : "Enregistrer et numéroter"}
       </Button>
       <Button className="flex-1" variant="whatsapp" onClick={openWhatsApp}>
@@ -361,21 +361,23 @@ export function DocumentEditor({
     <div className="container max-w-[1400px] py-5 lg:py-8">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         {/* FORMULAIRE */}
-        <form className="space-y-5" onSubmit={(e) => e.preventDefault()} noValidate>
+        <form data-guide="document-form" className="space-y-5" onSubmit={(e) => e.preventDefault()} noValidate>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h1 className="font-display text-2xl font-extrabold tracking-tight">
               {numero ? `${DOCUMENT_LABEL[type]} ${numero}` : type === "devis" ? "Nouveau devis" : "Nouvelle facture"}
             </h1>
             {!docId && (
-            <Segmented
-              ariaLabel="Type de document"
-              value={type}
-              onChange={setType}
-              options={[
-                { value: "devis", label: "Devis" },
-                { value: "facture", label: "Facture" },
-              ]}
-            />
+            <div data-guide="document-type">
+              <Segmented
+                ariaLabel="Type de document"
+                value={type}
+                onChange={setType}
+                options={[
+                  { value: "devis", label: "Devis" },
+                  { value: "facture", label: "Facture" },
+                ]}
+              />
+            </div>
             )}
           </div>
 
@@ -464,7 +466,7 @@ export function DocumentEditor({
             </CardContent>
           </Card>
 
-          <section className="space-y-3" aria-labelledby="lines-title">
+          <section data-guide="document-lines" className="space-y-3" aria-labelledby="lines-title">
             <h2 id="lines-title" className="font-display text-base font-bold">
               Prestations et articles
             </h2>
@@ -553,7 +555,7 @@ export function DocumentEditor({
             <p className="text-[11px] font-medium text-muted-foreground">Total</p>
             <p className="tabular truncate font-display text-lg font-extrabold leading-tight">{formatFCFA(totals.total)}</p>
           </div>
-          <Button size="sm" onClick={save} loading={saving} aria-label={docId ? "Enregistrer" : "Enregistrer et numéroter"}>
+          <Button data-guide="document-save-btn" size="sm" onClick={save} loading={saving} aria-label={docId ? "Enregistrer" : "Enregistrer et numéroter"}>
             <Save />
           </Button>
           <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)} aria-expanded={previewOpen}>

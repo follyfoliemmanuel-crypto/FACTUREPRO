@@ -29,7 +29,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const docs = await listDocuments(user.id, { type: filter.type, status: filter.status });
 
   return (
-    <div className="container max-w-5xl space-y-5 py-6 lg:py-10">
+    <div data-guide="documents-page" className="container max-w-5xl space-y-5 py-6 lg:py-10">
       <PageHeader
         title="Documents"
         description="Tous vos devis et factures."

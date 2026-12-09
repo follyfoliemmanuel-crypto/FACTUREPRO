@@ -51,7 +51,7 @@ export function LineItemsEditor({ lines, lineTotals, errors, onChange, onAdd, on
                 <span className="mt-2.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-muted-foreground">
                   {i + 1}
                 </span>
-                <div className="min-w-0 flex-1 space-y-3">
+                <div data-guide={i === 0 ? "document-line-fields" : undefined} className="min-w-0 flex-1 space-y-3">
                   <div>
                     <Label htmlFor={`desc-${line.id}`} className="sr-only">
                       Désignation de la ligne {i + 1}
@@ -188,7 +188,7 @@ export function LineItemsEditor({ lines, lineTotals, errors, onChange, onAdd, on
           );
         })}
       </ol>
-      <Button type="button" variant="outline" className="w-full border-dashed" onClick={onAdd}>
+      <Button type="button" variant="outline" className="w-full border-dashed" onClick={onAdd} data-guide="document-line-add">
         <Plus /> Ajouter une ligne
       </Button>
     </div>

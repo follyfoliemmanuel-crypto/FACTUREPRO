@@ -215,7 +215,7 @@ export function BrandStudio() {
       </div>
 
       {/* 2. TROIS PROPOSITIONS */}
-      <section aria-labelledby="styles-title" className="space-y-4">
+      <section data-guide="personalization-content" aria-labelledby="styles-title" className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 id="styles-title" className="font-display text-xl font-extrabold">

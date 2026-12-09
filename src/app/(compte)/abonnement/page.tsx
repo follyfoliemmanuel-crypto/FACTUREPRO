@@ -24,10 +24,10 @@ export default async function SubscriptionPage() {
   const state = profile.role === "admin" ? "admin" : access ? "active" : end ? "expired" : "none";
 
   return (
-    <div className="container max-w-4xl space-y-5 py-6 lg:py-10">
+    <div data-guide="subscription-page" className="container max-w-4xl space-y-5 py-6 lg:py-10">
       <PageHeader title="Abonnement" description={`Une seule formule : ${SUBSCRIPTION_PRICE_LABEL} par mois, tout inclus.`} />
 
-      <Card>
+      <Card data-guide="subscription-status">
         <CardHeader>
           <CardTitle className="flex flex-wrap items-center gap-2">
             Statut <StatusBadge state={state} />
@@ -85,8 +85,8 @@ export default async function SubscriptionPage() {
         </Card>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
+      <div data-guide="subscription-actions" className="grid gap-5 lg:grid-cols-2">
+        <Card data-guide="subscription-payment">
           <CardHeader>
             <CardTitle>1. Payer par Mobile Money</CardTitle>
             <CardDescription>
@@ -97,7 +97,7 @@ export default async function SubscriptionPage() {
             <DeclarePaymentForm receivers={receivers} />
           </CardContent>
         </Card>
-        <Card>
+        <Card data-guide="subscription-code">
           <CardHeader>
             <CardTitle>2. Ou saisir un code d&apos;activation</CardTitle>
             <CardDescription>Code remis par FACTURE PRO.</CardDescription>

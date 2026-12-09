@@ -29,7 +29,7 @@ export default async function SettingsPage() {
   const otherSessions = sessions.filter((s) => s.id !== user.sessionId).length;
 
   return (
-    <div className="container max-w-4xl space-y-5 py-6 lg:py-10">
+    <div data-guide="settings-page" className="container max-w-4xl space-y-5 py-6 lg:py-10">
       <PageHeader title="Paramètres" description="Votre compte, vos notifications et vos appareils connectés." />
 
       <Card>

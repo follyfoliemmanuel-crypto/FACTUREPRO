@@ -58,8 +58,8 @@ export function CompanyForm() {
   };
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <form onSubmit={submit} noValidate>
+    <div data-guide="company-page" className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <form data-guide="company-form" onSubmit={submit} noValidate>
         <Card>
           <CardHeader>
             <CardTitle>Informations affichées sur vos documents</CardTitle>
@@ -106,7 +106,9 @@ export function CompanyForm() {
             <CardDescription>Il apparaît sur vos PDF et sert à créer vos couleurs.</CardDescription>
           </CardHeader>
           <CardContent>
-            <LogoUploader />
+            <div data-guide="company-logo">
+              <LogoUploader />
+            </div>
           </CardContent>
         </Card>
         <Link

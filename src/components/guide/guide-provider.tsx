@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { X, ChevronLeft, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { FIRST_GUIDE_ID, GUIDES, type GuideDef } from "./guides";
+import { FIRST_GUIDE_ID, GUIDES, type GuideDef, type GuidePhase, type GuideStep } from "./guides";
 import { loadGuideProgressAction, saveGuideProgressAction, type GuideProgressState } from "@/app/(app)/guide/actions";
 
 interface GuideContextValue {
@@ -12,6 +12,7 @@ interface GuideContextValue {
   setOpen: (v: boolean) => void;
   activeGuide: GuideDef | null;
   stepIndex: number;
+  phaseIndex: number;
   progress: GuideProgressState | null;
   startGuide: (guideId: string, initialStep?: number) => void;
   resumeGuide: (guideId: string) => void;
@@ -19,6 +20,25 @@ interface GuideContextValue {
   prevStep: () => void;
   endGuide: (markComplete?: boolean) => void;
   refreshProgress: () => Promise<void>;
+}
+
+function phasesOf(step: GuideStep | undefined): GuidePhase[] {
+  if (!step) return [];
+  if (step.phases?.length) return step.phases;
+  return [
+    {
+      id: `${step.id}-main`,
+      title: step.title,
+      body: step.body,
+      target: step.target,
+      href: step.href,
+    },
+  ];
+}
+
+function phaseAt(step: GuideStep | undefined, phaseIndex: number): GuidePhase | null {
+  const phases = phasesOf(step);
+  return phases[Math.max(0, Math.min(phases.length - 1, phaseIndex))] ?? null;
 }
 
 const GuideCtx = React.createContext<GuideContextValue | null>(null);
@@ -35,6 +55,7 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
   const [activeGuideId, setActiveGuideId] = React.useState<string | null>(null);
   const [stepIndex, setStepIndex] = React.useState(0);
+  const [phaseIndex, setPhaseIndex] = React.useState(0);
   const [progress, setProgress] = React.useState<GuideProgressState | null>(null);
   const [welcomePrompt, setWelcomePrompt] = React.useState(false);
 
@@ -74,6 +95,7 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
       setWelcomePrompt(false);
       setActiveGuideId(guideId);
       setStepIndex(bounded);
+      setPhaseIndex(0);
       setOpen(true);
       await saveGuideProgressAction({ guideId, step: bounded, action: "start" });
       await refreshProgress();
@@ -93,6 +115,7 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
     async (markComplete = false) => {
       if (!activeGuideId) {
         setOpen(false);
+        setPhaseIndex(0);
         return;
       }
       await saveGuideProgressAction({
@@ -102,6 +125,7 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
       });
       setActiveGuideId(null);
       setStepIndex(0);
+      setPhaseIndex(0);
       setOpen(false);
       await refreshProgress();
     },
@@ -110,37 +134,57 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
 
   const nextStep = React.useCallback(async () => {
     if (!activeGuide) return;
+    const currentStep = activeGuide.steps[stepIndex];
+    const phases = phasesOf(currentStep);
+
+    // Phases internes d'une même étape (menu → page → action/champ…), sans ajouter d'étape.
+    if (phaseIndex + 1 < phases.length) {
+      setPhaseIndex((value) => value + 1);
+      await saveGuideProgressAction({ guideId: activeGuide.id, step: stepIndex, action: "step" });
+      return;
+    }
+
     const next = stepIndex + 1;
     if (next >= activeGuide.steps.length) {
       await endGuide(true);
       return;
     }
     setStepIndex(next);
+    setPhaseIndex(0);
     await saveGuideProgressAction({ guideId: activeGuide.id, step: next, action: "step" });
     await refreshProgress();
-  }, [activeGuide, stepIndex, endGuide, refreshProgress]);
+  }, [activeGuide, stepIndex, phaseIndex, endGuide, refreshProgress]);
 
   const prevStep = React.useCallback(async () => {
     if (!activeGuide) return;
-    const prev = Math.max(0, stepIndex - 1);
+    if (phaseIndex > 0) {
+      setPhaseIndex((value) => Math.max(0, value - 1));
+      await saveGuideProgressAction({ guideId: activeGuide.id, step: stepIndex, action: "step" });
+      return;
+    }
+    if (stepIndex === 0) return;
+    const prev = stepIndex - 1;
+    const previousPhases = phasesOf(activeGuide.steps[prev]);
     setStepIndex(prev);
+    setPhaseIndex(Math.max(0, previousPhases.length - 1));
     await saveGuideProgressAction({ guideId: activeGuide.id, step: prev, action: "step" });
     await refreshProgress();
-  }, [activeGuide, stepIndex, refreshProgress]);
+  }, [activeGuide, stepIndex, phaseIndex, refreshProgress]);
 
-  // Navigate if step requires href and we're not there
+  // Navigate if phase requires href and we're not there
   React.useEffect(() => {
     if (!activeGuide) return;
-    const step = activeGuide.steps[stepIndex];
-    const targetPath = step?.href?.split("?")[0];
-    if (targetPath && step.href && pathname !== targetPath && !pathname.startsWith(targetPath + "/")) {
-      router.push(step.href);
+    const phase = phaseAt(activeGuide.steps[stepIndex], phaseIndex);
+    const href = phase?.href;
+    const targetPath = href?.split("?")[0];
+    if (targetPath && href && pathname !== targetPath && !pathname.startsWith(targetPath + "/")) {
+      router.push(href);
     }
-  }, [activeGuide, stepIndex, pathname, router]);
+  }, [activeGuide, stepIndex, phaseIndex, pathname, router]);
 
   return (
     <GuideCtx.Provider
-      value={{ open, setOpen, activeGuide, stepIndex, progress, startGuide, resumeGuide, nextStep, prevStep, endGuide, refreshProgress }}
+      value={{ open, setOpen, activeGuide, stepIndex, phaseIndex, progress, startGuide, resumeGuide, nextStep, prevStep, endGuide, refreshProgress }}
     >
       {children}
       {welcomePrompt && !open && (
@@ -267,33 +311,41 @@ function computeBubbleLayout(
 }
 
 function GuideOverlay() {
-  const { open, activeGuide, stepIndex, nextStep, prevStep, endGuide } = useGuide();
+  const { open, activeGuide, stepIndex, phaseIndex, nextStep, prevStep, endGuide } = useGuide();
   const pathname = usePathname();
   const [rect, setRect] = React.useState<DOMRect | null>(null);
   const [viewport, setViewport] = React.useState({ width: 0, height: 0 });
   const [bubbleHeight, setBubbleHeight] = React.useState(240);
   const bubbleRef = React.useRef<HTMLDivElement | null>(null);
 
-  const step = activeGuide?.steps[stepIndex];
+  const currentStep = activeGuide?.steps[stepIndex];
+  const phase = phaseAt(currentStep, phaseIndex);
+  const targetNames = phase?.target ? [phase.target, ...(phase.targetFallbacks ?? [])] : [];
+  const targetsKey = targetNames.join("|");
 
   React.useEffect(() => {
-    if (!open || !step?.target) {
+    if (!open || !targetsKey) {
       setRect(null);
       return;
     }
     let disposed = false;
     const timers: number[] = [];
-    const target = step.target;
+    const names = targetsKey.split("|");
+
+    const isVisible = (el: HTMLElement): boolean => {
+      const r = el.getBoundingClientRect();
+      const style = window.getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+    };
 
     const findVisible = (): HTMLElement | null => {
-      const nodes = Array.from(document.querySelectorAll<HTMLElement>(`[data-guide="${target}"]`));
-      return (
-        nodes.find((el) => {
-          const r = el.getBoundingClientRect();
-          const style = window.getComputedStyle(el);
-          return r.width > 0 && r.height > 0 && style.visibility !== "hidden" && style.display !== "none";
-        }) ?? null
-      );
+      const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-guide]"));
+      // Ordre des cibles = cible principale puis secours, et non ordre du DOM.
+      for (const name of names) {
+        const match = nodes.find((el) => el.dataset.guide === name && isVisible(el));
+        if (match) return match;
+      }
+      return null;
     };
 
     const measure = () => {
@@ -311,8 +363,11 @@ function GuideOverlay() {
       if (disposed) return;
       const el = findVisible();
       if (!el) {
-        // L'élément est peut-être dans le menu mobile fermé : on demande son ouverture.
+        // Élément dynamique / menu fermé : ouvrir le conteneur puis réessayer sans cibler au mauvais endroit.
         window.dispatchEvent(new CustomEvent("fp:open-guide-menu"));
+        if (names.includes("notifications-panel")) {
+          window.dispatchEvent(new CustomEvent("fp:open-guide-notifications"));
+        }
         return;
       }
       if (shouldScroll) el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
@@ -333,7 +388,7 @@ function GuideOverlay() {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", measure, true);
     };
-  }, [open, step?.target, stepIndex, pathname]);
+  }, [open, targetsKey, stepIndex, phaseIndex, pathname]);
 
   const vw = viewport.width || (typeof window !== "undefined" ? window.innerWidth : 1024);
   const vh = viewport.height || 800;
@@ -344,9 +399,9 @@ function GuideOverlay() {
     const node = bubbleRef.current;
     const measured = Math.max(node.getBoundingClientRect().height, node.scrollHeight);
     if (measured > 0 && Math.abs(measured - bubbleHeight) > 1) setBubbleHeight(measured);
-  }, [open, rect, stepIndex, bubbleHeight, vw, vh, bubbleWidth, step?.id]);
+  }, [open, rect, stepIndex, phaseIndex, bubbleHeight, vw, vh, bubbleWidth, phase?.id]);
 
-  if (!open || !activeGuide || !step) return null;
+  if (!open || !activeGuide || !currentStep || !phase) return null;
 
   const total = activeGuide.steps.length;
   const last = stepIndex === total - 1;
@@ -446,7 +501,7 @@ function GuideOverlay() {
             <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
               Étape {stepIndex + 1} sur {total}
             </p>
-            <h3 className="mt-0.5 font-display text-lg font-bold leading-snug">{step.title}</h3>
+            <h3 className="mt-0.5 font-display text-lg font-bold leading-snug">{phase.title ?? currentStep.title}</h3>
           </div>
           <button
             type="button"
@@ -457,7 +512,7 @@ function GuideOverlay() {
             <X className="size-4" />
           </button>
         </div>
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{phase.body ?? currentStep.body}</p>
       </div>
 
       {/* Barre de progression « Tutoriel guidé » : précédent / suivant / flèche. */}
@@ -469,7 +524,7 @@ function GuideOverlay() {
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-bold text-primary">Tutoriel guidé</p>
             <p className="truncate text-[11px] text-muted-foreground">
-              Étape {stepIndex + 1} sur {total} · {step.title}
+              Étape {stepIndex + 1} sur {total} · {phase.title ?? currentStep.title}
             </p>
             <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-secondary">
               <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${pct}%` }} />

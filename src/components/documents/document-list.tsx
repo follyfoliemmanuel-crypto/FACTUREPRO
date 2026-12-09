@@ -102,7 +102,7 @@ function DeleteButton({ doc }: { doc: DocumentListItem }) {
 
 export function DocumentList({ docs }: { docs: DocumentListItem[] }) {
   return (
-    <ul className="divide-y rounded-xl border bg-card">
+    <ul data-guide="documents-list" className="divide-y rounded-xl border bg-card">
       {docs.map((d) => (
         <li key={d.id} className="flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap sm:p-4">
           <Link href={`/documents/${d.id}`} className="min-w-0 flex-1">

@@ -67,9 +67,9 @@ export function ClientManager({ clients }: { clients: ClientItem[] }) {
     setForm((f) => (f ? { ...f, [k]: e.target.value } : f));
 
   return (
-    <div className="space-y-4">
+    <div data-guide="clients-page" className="space-y-4">
       {form ? (
-        <Card>
+        <Card data-guide="clients-form">
           <CardHeader className="pb-3">
             <CardTitle>{form.id ? "Modifier le client" : "Nouveau client"}</CardTitle>
           </CardHeader>
@@ -98,20 +98,22 @@ export function ClientManager({ clients }: { clients: ClientItem[] }) {
       ) : (
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input placeholder="Rechercher un client…" value={query} onChange={(e) => setQuery(e.target.value)} className="sm:max-w-xs" aria-label="Rechercher un client" />
-          <Button onClick={() => setForm(EMPTY)} className="sm:ml-auto">
+          <Button data-guide="clients-add" onClick={() => setForm(EMPTY)} className="sm:ml-auto">
             <Plus /> Ajouter un client
           </Button>
         </div>
       )}
 
       {clients.length === 0 ? (
-        <EmptyState icon={Users} title="Aucun client enregistré" description="Ajoutez vos clients pour les retrouver en un clic dans vos devis et factures.">
-          <Link href="/documents/nouveau" className={cn(buttonVariants({ variant: "outline" }))}>
-            Créer un document
-          </Link>
-        </EmptyState>
+        <div data-guide="clients-list">
+          <EmptyState icon={Users} title="Aucun client enregistré" description="Ajoutez vos clients pour les retrouver en un clic dans vos devis et factures.">
+            <Link href="/documents/nouveau" className={cn(buttonVariants({ variant: "outline" }))}>
+              Créer un document
+            </Link>
+          </EmptyState>
+        </div>
       ) : (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul data-guide="clients-list" className="divide-y rounded-xl border bg-card">
           {shown.map((c) => (
             <li key={c.id} className="flex items-center gap-3 p-3 sm:p-4">
               <div className="min-w-0 flex-1">
