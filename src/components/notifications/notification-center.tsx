@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Banknote, Bell, CheckCheck, ChevronRight, Crown, Inbox, KeyRound, Loader2, ShieldCheck, X } from "lucide-react";
@@ -36,7 +37,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 /** Icône + teinte par catégorie, pour un scan rapide de la liste. */
-function CategoryIcon({ type }: { type: string }) {
+function CategoryIcon({ type, unread = false }: { type: string; unread?: boolean }) {
   let icon = Bell;
   let tone = "bg-primary/10 text-primary";
   if (type.startsWith("payment")) {
@@ -54,10 +55,16 @@ function CategoryIcon({ type }: { type: string }) {
   }
   const Icon = icon;
   return (
-    <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", tone)} aria-hidden>
+    <span className={cn("relative flex size-8 shrink-0 items-center justify-center rounded-lg", tone)} aria-hidden>
       <Icon className="size-4" />
+      {unread && <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary ring-2 ring-card" />}
     </span>
   );
+}
+
+function BodyPortal({ children }: { children: React.ReactNode }) {
+  if (typeof document === "undefined") return null;
+  return createPortal(children, document.body);
 }
 
 function typeLabel(type: string): string {
@@ -226,7 +233,7 @@ export function NotificationBell({
           aria-label={label}
           className={cn(
             "fixed inset-x-2 top-16 z-[80] flex max-h-[72dvh] flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-xl",
-            "sm:absolute sm:inset-x-auto sm:w-[390px]",
+            "sm:absolute sm:inset-x-auto sm:w-[390px] sm:max-w-[calc(100vw-24px)]",
             placement === "up" ? "sm:bottom-full sm:top-auto sm:mb-2" : "sm:right-0 sm:top-full sm:mt-2",
           )}
         >
@@ -291,16 +298,23 @@ export function NotificationBell({
                       !item.readAt && "bg-primary/[0.04]",
                     )}
                   >
-                    <CategoryIcon type={item.type} />
+                    <CategoryIcon type={item.type} unread={!item.readAt} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-semibold uppercase tracking-wide text-primary">
                           {typeLabel(item.type)}
                         </span>
-                        <span className="shrink-0 text-[11px] text-muted-foreground">{formatWhen(item.createdAt)}</span>
+                        <span className="min-w-0 text-right text-[11px] text-muted-foreground" title={formatWhen(item.createdAt)}>
+                          {formatFull(item.createdAt)}
+                        </span>
                       </span>
-                      <span className={cn("mt-0.5 block truncate text-sm", !item.readAt && "font-semibold")}>{item.title}</span>
-                      {item.body && <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">{item.body}</span>}
+                      <span className={cn("mt-0.5 block break-words text-sm", !item.readAt && "font-semibold")}>{item.title}</span>
+                      {item.body && (
+                        <span className="mt-0.5 block whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground">
+                          {item.body}
+                        </span>
+                      )}
+                      <span className="sr-only">{item.readAt ? "Notification lue" : "Notification non lue"}</span>
                     </span>
                     <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground" />
                   </button>
@@ -322,6 +336,7 @@ export function NotificationBell({
       )}
 
       {detail && (
+        <BodyPortal>
         <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Détail de la notification">
           <div className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border bg-card shadow-xl sm:rounded-2xl">
             <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
@@ -358,6 +373,7 @@ export function NotificationBell({
             </div>
           </div>
         </div>
+        </BodyPortal>
       )}
     </div>
   );
@@ -489,14 +505,19 @@ export function NotificationList({
                   !item.readAt && "border-primary/30 bg-primary/[0.03]",
                 )}
               >
-                <CategoryIcon type={item.type} />
+                <CategoryIcon type={item.type} unread={!item.readAt} />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-primary">{typeLabel(item.type)}</span>
-                    <span className="text-[11px] text-muted-foreground">{formatWhen(item.createdAt)}</span>
+                    <span className="text-[11px] text-muted-foreground">{formatFull(item.createdAt)}</span>
                   </span>
-                  <span className={cn("mt-0.5 block text-sm", !item.readAt && "font-semibold")}>{item.title}</span>
-                  {item.body && <span className="mt-1 line-clamp-2 block text-sm text-muted-foreground">{item.body}</span>}
+                  <span className={cn("mt-0.5 block break-words text-sm", !item.readAt && "font-semibold")}>{item.title}</span>
+                  {item.body && (
+                    <span className="mt-1 block whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
+                      {item.body}
+                    </span>
+                  )}
+                  <span className="sr-only">{item.readAt ? "Notification lue" : "Notification non lue"}</span>
                 </span>
                 <ChevronRight className="mt-2 size-4 shrink-0 text-muted-foreground" />
               </button>
@@ -506,6 +527,7 @@ export function NotificationList({
       )}
 
       {detail && (
+        <BodyPortal>
         <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Détail de la notification">
           <div className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border bg-card shadow-xl sm:rounded-2xl">
             <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
@@ -533,6 +555,7 @@ export function NotificationList({
             </div>
           </div>
         </div>
+        </BodyPortal>
       )}
     </div>
   );

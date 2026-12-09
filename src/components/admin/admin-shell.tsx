@@ -249,8 +249,8 @@ export function AdminShell({
             >
               <Menu className="size-5" />
             </button>
-            <span className="flex items-center gap-2 font-display text-sm font-extrabold">
-              <ShieldCheck className="size-5" /> Admin
+            <span className="flex min-w-0 items-center gap-2 font-display text-sm font-extrabold">
+              <ShieldCheck className="size-5 shrink-0" /> <span className="hidden xs:inline">Admin</span>
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
