@@ -197,6 +197,8 @@ export async function reviewPayment(
 
 export const MAX_CODES_PER_BATCH = 50;
 
+const isUserId = (v: unknown): v is string => typeof v === "string" && /^[a-zA-Z0-9_-]{8,128}$/.test(v.trim());
+
 /** Génère des codes : renvoyés UNE seule fois en clair, seule leur empreinte est stockée. */
 export async function createCodes(
   adminId: string,
@@ -208,8 +210,14 @@ export async function createCodes(
   if (!Number.isFinite(n) || n < 1 || n > MAX_CODES_PER_BATCH) {
     return { ok: false, error: `Entre 1 et ${MAX_CODES_PER_BATCH} codes à la fois.` };
   }
-  const assignedToUserId = opts?.assignedToUserId && isUuid(opts.assignedToUserId) ? opts.assignedToUserId : null;
-  if (opts?.assignedToUserId && !assignedToUserId) return { ok: false, error: "Utilisateur cible invalide." };
+  const rawUserId = opts?.assignedToUserId?.trim() || null;
+  let assignedToUserId: string | null = null;
+  if (rawUserId) {
+    if (!isUserId(rawUserId)) return { ok: false, error: "Utilisateur cible invalide." };
+    const [exists] = await db.select({ id: user.id }).from(user).where(eq(user.id, rawUserId));
+    if (!exists) return { ok: false, error: "Utilisateur cible introuvable." };
+    assignedToUserId = exists.id;
+  }
   const expiresInDays = opts?.expiresInDays && Number.isFinite(opts.expiresInDays) ? Math.max(1, Math.min(365, Math.floor(opts.expiresInDays))) : null;
   const expiresAt = expiresInDays ? new Date(Date.now() + expiresInDays * 86400000) : null;
   const codes = Array.from({ length: n }, generateCode);
@@ -314,10 +322,15 @@ export async function revokeCode(adminId: string, codeId: string): Promise<Resul
 
 export async function assignCodeToUser(adminId: string, codeId: string, userId: string | null): Promise<Result> {
   if (!isUuid(codeId)) return { ok: false, error: "Code introuvable." };
-  if (userId && !isUuid(userId)) return { ok: false, error: "Utilisateur invalide." };
+  const targetUserId = userId?.trim() || null;
+  if (targetUserId) {
+    if (!isUserId(targetUserId)) return { ok: false, error: "Utilisateur invalide." };
+    const [exists] = await db.select({ id: user.id }).from(user).where(eq(user.id, targetUserId));
+    if (!exists) return { ok: false, error: "Utilisateur introuvable." };
+  }
   const rows = await db
     .update(activationCodes)
-    .set({ assignedToUserId: userId })
+    .set({ assignedToUserId: targetUserId })
     .where(and(eq(activationCodes.id, codeId), eq(activationCodes.status, "active")))
     .returning({ id: activationCodes.id });
   if (!rows.length) return { ok: false, error: "Code introuvable ou non actif." };
