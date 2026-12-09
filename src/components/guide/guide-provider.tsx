@@ -438,9 +438,10 @@ function GuideOverlay() {
     };
 
     reveal(true);
-    // Laisse le temps à la navigation, aux animations et aux composants dynamiques.
+    // Laisse le temps à la navigation, aux animations et aux composants dynamiques ;
+    // re-scroll à chaque retry : menu ouvert / composant monté / contenu asynchrone / scroll interne.
     for (const delay of [180, 420, 800, 1300, 2000]) {
-      timers.push(window.setTimeout(() => reveal(false), delay));
+      timers.push(window.setTimeout(() => reveal(true), delay));
     }
     const onResize = () => measure();
     window.addEventListener("resize", onResize);
