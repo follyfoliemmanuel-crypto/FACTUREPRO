@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Banknote, Bell, CheckCheck, ChevronRight, Crown, Inbox, KeyRound, Loader2, ShieldCheck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { computeBellPanelPosition } from "@/components/notifications/bell-position";
 
 export type BellItem = {
   id: string;
@@ -113,7 +114,9 @@ export function NotificationBell({
   const [loading, setLoading] = React.useState(false);
   const [onlyUnread, setOnlyUnread] = React.useState(false);
   const [detail, setDetail] = React.useState<BellItem | null>(null);
+  const [coords, setCoords] = React.useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
   const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const panelRef = React.useRef<HTMLDivElement | null>(null);
 
   const refresh = React.useCallback(
     async (showSpinner = false) => {
@@ -148,12 +151,54 @@ export function NotificationBell({
   }, [refresh]);
 
   React.useEffect(() => {
+    if (!open) {
+      setCoords(null);
+      return;
+    }
+    const update = () => {
+      const trigger = rootRef.current;
+      if (!trigger) return;
+      const vv = window.visualViewport;
+      setCoords(
+        computeBellPanelPosition(trigger.getBoundingClientRect(), {
+          width: vv?.width ?? window.innerWidth,
+          height: vv?.height ?? window.innerHeight,
+        }, { placement }),
+      );
+    };
+
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        update();
+      });
+    };
+
+    update();
+    window.addEventListener("resize", schedule);
+    window.addEventListener("scroll", schedule, true);
+    window.visualViewport?.addEventListener("resize", schedule);
+    window.visualViewport?.addEventListener("scroll", schedule);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, true);
+      window.visualViewport?.removeEventListener("resize", schedule);
+      window.visualViewport?.removeEventListener("scroll", schedule);
+    };
+  }, [open, placement]);
+
+  React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     const onClick = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onClick);
@@ -238,16 +283,15 @@ export function NotificationBell({
         )}
       </button>
 
-      {open && (
+      {open && coords && (
+        <BodyPortal>
         <div
+          ref={panelRef}
           data-guide="notifications-panel"
           role="dialog"
           aria-label={label}
-          className={cn(
-            "fixed inset-x-2 top-16 z-[80] flex max-h-[72dvh] flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-xl",
-            "sm:absolute sm:inset-x-auto sm:w-[390px] sm:max-w-[calc(100vw-24px)]",
-            placement === "up" ? "sm:bottom-full sm:top-auto sm:mb-2" : "sm:right-0 sm:top-full sm:mt-2",
-          )}
+          style={{ top: coords.top, left: coords.left, width: coords.width, maxHeight: coords.maxHeight }}
+          className="fixed z-[80] flex flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-xl"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2.5">
             <p className="font-display text-sm font-bold">{label}</p>
@@ -345,6 +389,7 @@ export function NotificationBell({
             </Link>
           </div>
         </div>
+        </BodyPortal>
       )}
 
       {detail && (
