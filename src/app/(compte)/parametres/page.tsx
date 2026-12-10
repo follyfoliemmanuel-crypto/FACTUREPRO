@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BellRing, BookOpen, KeyRound, ShieldCheck, UserRound } from "lucide-react";
+import { BellRing, KeyRound, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/app-shell";
@@ -131,18 +131,18 @@ export default async function SettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <BookOpen className="size-4 text-primary" /> Tutoriel interactif
+            <Sparkles className="size-4 text-primary" /> Assistant IA
           </CardTitle>
           <CardDescription>
-            Besoin de revoir comment configurer votre entreprise, créer un devis ou envoyer sur WhatsApp ?
+            Besoin d&apos;un coup de main sur vos documents, vos clients ou vos encaissements ?
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">
-            Recommencer le tutoriel ne modifie ni vos documents ni vos paramètres.
+            L&apos;assistant lit vos données réelles et ne modifie rien sans votre accord.
           </p>
-          <Link href="/aide" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-            Recommencer le tutoriel
+          <Link href="/assistant" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            Ouvrir l&apos;assistant
           </Link>
         </CardContent>
       </Card>

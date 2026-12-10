@@ -450,7 +450,7 @@ export default async function LandingPage({
               "Bibliothèque complète de modèles de documents",
               "Couleurs automatiques à partir de votre logo",
               "Partage WhatsApp en un clic & suivi des paiements",
-              "Assistant IA intégré et tutoriel pas à pas",
+              "Assistant IA intégré pour répondre sur vos vrais chiffres",
             ].map((t) => (
               <li key={t} className="flex items-start gap-2.5">
                 <Check className="mt-0.5 size-4 shrink-0 text-success" /> <span>{t}</span>

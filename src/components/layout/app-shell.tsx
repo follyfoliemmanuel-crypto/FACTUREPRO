@@ -121,19 +121,6 @@ export function AppShell({
     };
   }, [mobileMenuOpen]);
 
-  React.useEffect(() => {
-    const openForGuide = () => {
-      if (window.innerWidth < 1024) setMobileMenuOpen(true);
-    };
-    const closeForGuide = () => setMobileMenuOpen(false);
-    window.addEventListener("fp:open-guide-menu", openForGuide);
-    window.addEventListener("fp:close-guide-menu", closeForGuide);
-    return () => {
-      window.removeEventListener("fp:open-guide-menu", openForGuide);
-      window.removeEventListener("fp:close-guide-menu", closeForGuide);
-    };
-  }, []);
-
   function toggleCollapsed() {
     setCollapsed((value) => {
       const next = !value;

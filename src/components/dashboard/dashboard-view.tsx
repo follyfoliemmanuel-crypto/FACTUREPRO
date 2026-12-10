@@ -198,7 +198,7 @@ export function DashboardView({ stats, recent = [] }: { stats: DashboardStats; r
         </Link>
         <Link href="/aide" className="group flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary/40">
           <HelpCircle className="size-5 text-primary" />
-          <span className="flex-1 text-sm font-semibold">Tutoriel &amp; aide</span>
+          <span className="flex-1 text-sm font-semibold">Aide &amp; assistant</span>
           <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
         </Link>
       </div>

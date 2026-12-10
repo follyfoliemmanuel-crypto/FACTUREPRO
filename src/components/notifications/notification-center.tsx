@@ -208,17 +208,6 @@ export function NotificationBell({
   }, [open]);
 
   React.useEffect(() => {
-    const openForGuide = () => setOpen(true);
-    const closeForGuide = () => setOpen(false);
-    window.addEventListener("fp:open-guide-notifications", openForGuide);
-    window.addEventListener("fp:close-guide-notifications", closeForGuide);
-    return () => {
-      window.removeEventListener("fp:open-guide-notifications", openForGuide);
-      window.removeEventListener("fp:close-guide-notifications", closeForGuide);
-    };
-  }, []);
-
-  React.useEffect(() => {
     if (!detail) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
