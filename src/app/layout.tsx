@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import { ToastProvider } from "@/components/ui/toast";
 import { CookieConsentBanner } from "@/components/consent/cookie-consent-banner";
 import { PwaRegister } from "@/components/pwa/pwa-register";
+import { SplashScreen } from "@/components/layout/splash-screen";
 import "./globals.css";
 
 const sans = Plus_Jakarta_Sans({
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <CookieConsentBanner />
         </ToastProvider>
         <PwaRegister />
+        <SplashScreen />
       </body>
     </html>
   );
