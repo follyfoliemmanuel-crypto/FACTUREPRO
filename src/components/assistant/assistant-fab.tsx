@@ -13,7 +13,7 @@ export function AssistantFab() {
       href="/assistant"
       aria-label="Ouvrir l'assistant IA"
       title="Assistant IA"
-      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lift ring-1 ring-black/10 transition-transform active:scale-95 lg:bottom-6 lg:right-6 lg:size-14"
+      className="fixed bottom-[calc(7.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lift ring-1 ring-black/10 transition-transform active:scale-95 lg:bottom-6 lg:right-6 lg:size-14"
     >
       <Sparkles className="size-5 lg:size-6" />
     </Link>
