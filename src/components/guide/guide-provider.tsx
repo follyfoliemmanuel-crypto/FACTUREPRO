@@ -212,7 +212,7 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
           <div className="w-full max-w-md rounded-2xl border bg-card p-5 shadow-xl">
             <h2 className="font-display text-xl font-bold">Découvrir FACTURE PRO ?</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Un guide court vous accompagne : entreprise, client, devis, facture, PDF, WhatsApp.
+              Un parcours clair vous montre concrètement comment configurer votre entreprise, ajouter un client, créer un devis, facturer et envoyer.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button type="button" onClick={() => void startGuide(FIRST_GUIDE_ID)}>
