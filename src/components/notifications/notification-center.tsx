@@ -6,8 +6,7 @@ import { useRouter } from "next/navigation";
 import { Banknote, Bell, CheckCheck, ChevronRight, Crown, Inbox, KeyRound, Loader2, ShieldCheck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { computeBellPanelPosition } from "@/components/notifications/bell-position";
-
+import { computeBellPanelPosition, type BellPanelPosition } from "@/components/notifications/bell-position";
 export type BellItem = {
   id: string;
   type: string;
@@ -114,7 +113,7 @@ export function NotificationBell({
   const [loading, setLoading] = React.useState(false);
   const [onlyUnread, setOnlyUnread] = React.useState(false);
   const [detail, setDetail] = React.useState<BellItem | null>(null);
-  const [coords, setCoords] = React.useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+  const [coords, setCoords] = React.useState<BellPanelPosition | null>(null);
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const panelRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -290,7 +289,7 @@ export function NotificationBell({
           data-guide="notifications-panel"
           role="dialog"
           aria-label={label}
-          style={{ top: coords.top, left: coords.left, width: coords.width, maxHeight: coords.maxHeight }}
+          style={{ top: coords.top, bottom: coords.bottom, left: coords.left, width: coords.width, maxHeight: coords.maxHeight }}
           className="fixed z-[80] flex flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-xl"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2.5">

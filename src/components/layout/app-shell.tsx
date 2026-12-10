@@ -229,7 +229,13 @@ export function AppShell({
           <span className={cn(collapsed && "lg:hidden")}>Nouveau document</span>
         </Link>
 
-        <nav className="mt-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-3 pr-1" aria-label="Navigation principale">
+        <nav
+          className={cn(
+            "mt-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-3",
+            collapsed ? "lg:pr-0 lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden" : "pr-1",
+          )}
+          aria-label="Navigation principale"
+        >
           <Link
             prefetch={false}
             href="/?vitrine=1"
@@ -330,8 +336,8 @@ export function AppShell({
                 title={collapsed ? "Se déconnecter" : undefined}
                 aria-label="Se déconnecter"
                 className={cn(
-                  "mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-white/75 hover:text-white",
-                  collapsed && "lg:mx-auto lg:flex lg:justify-center",
+                  "mt-1.5 inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-white/75 hover:text-white",
+                  collapsed && "lg:mx-auto lg:mt-2 lg:size-10 lg:items-center lg:justify-center lg:hover:bg-white/10",
                 )}
               >
                 <LogOut className="size-4" /> <span className={cn(collapsed && "lg:hidden")}>Se déconnecter</span>

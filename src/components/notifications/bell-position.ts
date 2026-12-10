@@ -1,10 +1,11 @@
 export type BellAnchor = { left: number; top: number; right: number; bottom: number };
-export type BellPanelPosition = { top: number; left: number; width: number; maxHeight: number };
+export type BellPanelPosition = { left: number; width: number; maxHeight: number; top?: number; bottom?: number };
 
 /**
  * Positionne le panneau de notifications dans la fenêtre visible.
- * Le panneau s'aligne à droite du bouton quand la place existe (barre d'en-tête),
- * sinon à sa gauche (cloche de la barre latérale), sinon il est borné à l'écran.
+ * - Horizontalement : aligné à droite du bouton si la place existe (en-tête),
+ *   sinon à sa gauche (barre latérale), sinon borné à l'écran.
+ * - Verticalement : collé au bouton (dessous ou dessus), avec bascule si un côté manque de place.
  */
 export function computeBellPanelPosition(
   anchor: BellAnchor,
@@ -30,9 +31,8 @@ export function computeBellPanelPosition(
   if (!up && below < 240 && above > below) up = true;
 
   const maxHeight = Math.max(160, Math.min(Math.min(vh * 0.72, 640), up ? above : below));
-  const top = up
-    ? Math.max(margin, anchor.top - margin - maxHeight)
-    : Math.min(anchor.bottom + margin, Math.max(margin, vh - margin - maxHeight));
 
-  return { top: Math.round(top), left: Math.round(left), width: Math.round(width), maxHeight: Math.round(maxHeight) };
+  return up
+    ? { left: Math.round(left), width: Math.round(width), maxHeight: Math.round(maxHeight), bottom: Math.round(Math.max(margin, vh - anchor.top + margin)) }
+    : { left: Math.round(left), width: Math.round(width), maxHeight: Math.round(maxHeight), top: Math.round(Math.min(Math.max(margin, anchor.bottom + margin), Math.max(margin, vh - margin - 160))) };
 }
